@@ -37,8 +37,61 @@ import {
   Briefcase,
   Clock,
   UserX,
-  AlertCircle
+  AlertCircle,
+  Cloud,
+  CloudOff,
+  RefreshCw
 } from 'lucide-react';
+import { initializeApp, getApps } from 'firebase/app';
+import {
+  getAuth,
+  signInAnonymously,
+  signInWithCustomToken,
+  onAuthStateChanged
+} from 'firebase/auth';
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  onSnapshot
+} from 'firebase/firestore';
+
+// ============================================================================
+// CONFIGURACIÓN DE SINCRONIZACIÓN EN TIEMPO REAL (FIREBASE CLOUD)
+// ============================================================================
+const USER_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCNs-kIzf-F5d1bL7yNDwtlrGwPgcQhM4s",
+  authDomain: "leyenda-hats.firebaseapp.com",
+  projectId: "leyenda-hats",
+  storageBucket: "leyenda-hats.firebasestorage.app",
+  messagingSenderId: "787251878253",
+  appId: "1:787251878253:web:d6eae5e532cda1ff18e264"
+};
+
+// Detecta automáticamente si existe configuración de entorno o la del usuario
+const resolvedFirebaseConfig = (() => {
+  if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+    try {
+      return JSON.parse(__firebase_config);
+    } catch (e) {
+      return null;
+    }
+  }
+  if (USER_FIREBASE_CONFIG.apiKey && USER_FIREBASE_CONFIG.projectId) {
+    return USER_FIREBASE_CONFIG;
+  }
+  return null;
+})();
+
+const firebaseApp =
+  resolvedFirebaseConfig && getApps().length === 0
+    ? initializeApp(resolvedFirebaseConfig)
+    : getApps()[0] || null;
+
+const auth = firebaseApp ? getAuth(firebaseApp) : null;
+const db = firebaseApp ? getFirestore(firebaseApp) : null;
+const cloudAppId =
+  typeof __app_id !== 'undefined' && __app_id ? __app_id : 'leyenda-hats-erp';
 
 // ============================================================================
 // DATOS INICIALES DE EJEMPLO (CONTEXTO MÉXICO - LEYENDA HATS)
@@ -435,7 +488,15 @@ export default function App() {
   // Navegación entre vistas ('apps' = App Switcher principal estilo Odoo)
   const [activeApp, setActiveApp] = useState('apps');
 
-  // Estados persistentes en localStorage
+  // Estado de conexión en tiempo real con la nube
+  const [cloudUser, setCloudUser] = useState(null);
+  const [cloudStatus, setCloudStatus] = useState(
+    db ? 'connecting' : 'local-only'
+  ); // 'connecting' | 'synced' | 'saving' | 'error' | 'local-only'
+  const isRemoteUpdateRef = React.useRef(false);
+  const hasLoadedInitialCloudRef = React.useRef(false);
+
+  // Estados persistentes (Nube en tiempo real + respaldo en memoria)
   const [inventory, setInventory] = useState(() => {
     const saved = localStorage.getItem('sombreros_erp_inventory_v1');
     return saved ? JSON.parse(saved) : INITIAL_INVENTORY;
@@ -481,34 +542,145 @@ export default function App() {
     setTimeout(() => setToast(null), 3800);
   };
 
-  // Sincronización con localStorage
+  // ==========================================================================
+  // 1. AUTENTICACIÓN CON FIREBASE (PARA SINCRONIZACIÓN MULTI-DISPOSITIVO)
+  // ==========================================================================
+  useEffect(() => {
+    if (!auth) return;
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.error('Error de autenticación en nube:', err);
+        setCloudStatus('error');
+      }
+    };
+    initAuth();
+    const unsubscribe = onAuthStateChanged(auth, (u) => {
+      setCloudUser(u);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // ==========================================================================
+  // 2. ESCUCHA EN TIEMPO REAL DE LA BASE DE DATOS COMPARTIDA (LEYENDA HATS)
+  // ==========================================================================
+  useEffect(() => {
+    if (!db || !cloudUser) return;
+
+    const sharedDocRef = doc(
+      db,
+      'artifacts',
+      cloudAppId,
+      'public',
+      'data',
+      'erp_state',
+      'leyenda_hats_main'
+    );
+
+    const unsubscribe = onSnapshot(
+      sharedDocRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const remoteData = snapshot.data();
+          isRemoteUpdateRef.current = true;
+          if (remoteData.inventory) setInventory(remoteData.inventory);
+          if (remoteData.sales) setSales(remoteData.sales);
+          if (remoteData.purchases) setPurchases(remoteData.purchases);
+          if (remoteData.employees) setEmployees(remoteData.employees);
+          if (remoteData.payrolls) setPayrolls(remoteData.payrolls);
+          if (remoteData.jobPositions) setJobPositions(remoteData.jobPositions);
+          if (remoteData.attendance) setAttendance(remoteData.attendance);
+          hasLoadedInitialCloudRef.current = true;
+          setCloudStatus('synced');
+          setTimeout(() => {
+            isRemoteUpdateRef.current = false;
+          }, 150);
+        } else {
+          // Primera vez que se conecta: subir el estado actual a la nube
+          hasLoadedInitialCloudRef.current = true;
+          setDoc(sharedDocRef, {
+            inventory,
+            sales,
+            purchases,
+            employees,
+            payrolls,
+            jobPositions,
+            attendance,
+            updatedAt: new Date().toISOString()
+          })
+            .then(() => setCloudStatus('synced'))
+            .catch(() => setCloudStatus('error'));
+        }
+      },
+      (error) => {
+        console.error('Error escuchando cambios en tiempo real:', error);
+        setCloudStatus('error');
+      }
+    );
+
+    return () => unsubscribe();
+  }, [cloudUser]);
+
+  // ==========================================================================
+  // 3. GUARDADO AUTOMÁTICO LOCAL Y EN LA NUBE EN TIEMPO REAL
+  // ==========================================================================
   useEffect(() => {
     localStorage.setItem('sombreros_erp_inventory_v1', JSON.stringify(inventory));
-  }, [inventory]);
-
-  useEffect(() => {
     localStorage.setItem('sombreros_erp_sales_v1', JSON.stringify(sales));
-  }, [sales]);
-
-  useEffect(() => {
     localStorage.setItem('sombreros_erp_purchases_v1', JSON.stringify(purchases));
-  }, [purchases]);
-
-  useEffect(() => {
     localStorage.setItem('sombreros_erp_employees_v1', JSON.stringify(employees));
-  }, [employees]);
-
-  useEffect(() => {
     localStorage.setItem('sombreros_erp_payrolls_v1', JSON.stringify(payrolls));
-  }, [payrolls]);
-
-  useEffect(() => {
     localStorage.setItem('sombreros_erp_positions_v1', JSON.stringify(jobPositions));
-  }, [jobPositions]);
-
-  useEffect(() => {
     localStorage.setItem('sombreros_erp_attendance_v1', JSON.stringify(attendance));
-  }, [attendance]);
+
+    if (!db || !cloudUser || !hasLoadedInitialCloudRef.current) return;
+    if (isRemoteUpdateRef.current) return;
+
+    setCloudStatus('saving');
+    const sharedDocRef = doc(
+      db,
+      'artifacts',
+      cloudAppId,
+      'public',
+      'data',
+      'erp_state',
+      'leyenda_hats_main'
+    );
+
+    const timer = setTimeout(() => {
+      setDoc(sharedDocRef, {
+        inventory,
+        sales,
+        purchases,
+        employees,
+        payrolls,
+        jobPositions,
+        attendance,
+        updatedAt: new Date().toISOString()
+      })
+        .then(() => setCloudStatus('synced'))
+        .catch((err) => {
+          console.error('Error guardando en nube:', err);
+          setCloudStatus('error');
+        });
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [
+    inventory,
+    sales,
+    purchases,
+    employees,
+    payrolls,
+    jobPositions,
+    attendance,
+    cloudUser
+  ]);
 
   // Restaurar datos de demostración
   const handleResetDemoData = () => {
@@ -749,8 +921,41 @@ export default function App() {
             )}
           </div>
 
-          {/* Derecha: Respaldo JSON (Exportar/Importar), Apps y Restaurar Demo */}
+          {/* Derecha: Estado en Tiempo Real + Respaldo JSON + Apps + Demo */}
           <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
+            {/* Indicador visual de Sincronización en Tiempo Real */}
+            {cloudStatus === 'synced' && (
+              <div
+                title="Conectado en tiempo real: todos los cambios se ven al instante en PC y celular"
+                className="flex items-center gap-1.5 text-[11px] font-bold bg-emerald-500/25 border border-emerald-300/40 text-emerald-100 px-2.5 py-1 rounded-full"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <Cloud className="w-3.5 h-3.5 hidden sm:inline" />
+                <span>En Vivo</span>
+              </div>
+            )}
+            {cloudStatus === 'saving' && (
+              <div className="flex items-center gap-1 text-[11px] font-bold bg-amber-500/25 border border-amber-300/40 text-amber-100 px-2.5 py-1 rounded-full">
+                <RefreshCw className="w-3 h-3 animate-spin" />
+                <span className="hidden sm:inline">Guardando...</span>
+              </div>
+            )}
+            {cloudStatus === 'connecting' && (
+              <div className="flex items-center gap-1 text-[11px] font-semibold bg-white/15 text-white/90 px-2.5 py-1 rounded-full">
+                <RefreshCw className="w-3 h-3 animate-spin" />
+                <span className="hidden sm:inline">Conectando...</span>
+              </div>
+            )}
+            {cloudStatus === 'local-only' && (
+              <div
+                title="Modo local activo. Agrega tu configuración de Firebase para sincronizar en tiempo real entre dispositivos."
+                className="flex items-center gap-1 text-[11px] font-semibold bg-white/10 text-white/80 px-2.5 py-1 rounded-full"
+              >
+                <CloudOff className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Modo Local</span>
+              </div>
+            )}
+
             <input
               ref={fileInputRef}
               type="file"
@@ -969,7 +1174,10 @@ export default function App() {
 
       {/* Footer discreto */}
       <footer className="bg-white border-t border-gray-200 py-3 px-4 text-center text-xs text-gray-500">
-        LEYENDA HATS • ERP Fábrica & Comercializadora de Sombreros (MXN) • Datos guardados automáticamente en este dispositivo
+        LEYENDA HATS • ERP Fábrica & Comercializadora de Sombreros (MXN) •{' '}
+        {cloudStatus === 'synced' || cloudStatus === 'saving'
+          ? 'Sincronizado en tiempo real en la nube'
+          : 'Guardado automático en este dispositivo'}
       </footer>
     </div>
   );
