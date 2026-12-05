@@ -83,6 +83,15 @@ const db = firebaseApp ? getFirestore(firebaseApp) : null;
 const cloudAppId =
   typeof __app_id !== 'undefined' && __app_id ? __app_id : 'leyenda-hats-erp';
 
+const SHARED_DOC_PATH = [
+  'artifacts',
+  cloudAppId,
+  'public',
+  'data',
+  'erp_state',
+  'leyenda_hats_main'
+];
+
 const INITIAL_JOB_POSITIONS = [
   {
     id: 'POS-01',
@@ -469,6 +478,7 @@ export default function App() {
   const [cloudStatus, setCloudStatus] = useState(
     db ? 'connecting' : 'local-only'
   );
+  const [cloudErrorDetail, setCloudErrorDetail] = useState('');
   const isRemoteUpdateRef = React.useRef(false);
   const hasLoadedInitialCloudRef = React.useRef(false);
 
@@ -513,11 +523,12 @@ export default function App() {
 
   const notify = (message, type = 'success') => {
     setToast({ message, type });
-    setTimeout(() => setToast(null), 3800);
+    setTimeout(() => setToast(null), 4500);
   };
 
   useEffect(() => {
     if (!auth) return;
+    let isMounted = true;
     const initAuth = async () => {
       try {
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
@@ -525,16 +536,26 @@ export default function App() {
         } else {
           await signInAnonymously(auth);
         }
+        if (isMounted) setCloudErrorDetail('');
       } catch (err) {
-        console.error('Error de autenticación en nube:', err);
-        setCloudStatus('error');
+        console.warn('Auth anónimo no disponible, intentando acceso directo a Firestore:', err?.code || err?.message);
+        if (isMounted) {
+          setCloudErrorDetail(err?.code || err?.message || 'Auth bloqueado');
+          setCloudUser({ uid: 'direct-firestore-client' });
+        }
       }
     };
     initAuth();
     const unsubscribe = onAuthStateChanged(auth, (u) => {
-      setCloudUser(u);
+      if (u && isMounted) {
+        setCloudUser(u);
+        setCloudErrorDetail('');
+      }
     });
-    return () => unsubscribe();
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -542,17 +563,18 @@ export default function App() {
 
     const sharedDocRef = doc(
       db,
-      'artifacts',
-      cloudAppId,
-      'public',
-      'data',
-      'erp_state',
-      'leyenda_hats_main'
+      SHARED_DOC_PATH[0],
+      SHARED_DOC_PATH[1],
+      SHARED_DOC_PATH[2],
+      SHARED_DOC_PATH[3],
+      SHARED_DOC_PATH[4],
+      SHARED_DOC_PATH[5]
     );
 
     const unsubscribe = onSnapshot(
       sharedDocRef,
       (snapshot) => {
+        setCloudErrorDetail('');
         if (snapshot.exists()) {
           const remoteData = snapshot.data();
           isRemoteUpdateRef.current = true;
@@ -581,11 +603,15 @@ export default function App() {
             updatedAt: new Date().toISOString()
           })
             .then(() => setCloudStatus('synced'))
-            .catch(() => setCloudStatus('error'));
+            .catch((err) => {
+              setCloudErrorDetail(err?.code || err?.message || 'Error al crear documento');
+              setCloudStatus('error');
+            });
         }
       },
       (error) => {
         console.error('Error escuchando cambios en tiempo real:', error);
+        setCloudErrorDetail(error?.code || error?.message || 'Permiso denegado');
         setCloudStatus('error');
       }
     );
@@ -608,12 +634,12 @@ export default function App() {
     setCloudStatus('saving');
     const sharedDocRef = doc(
       db,
-      'artifacts',
-      cloudAppId,
-      'public',
-      'data',
-      'erp_state',
-      'leyenda_hats_main'
+      SHARED_DOC_PATH[0],
+      SHARED_DOC_PATH[1],
+      SHARED_DOC_PATH[2],
+      SHARED_DOC_PATH[3],
+      SHARED_DOC_PATH[4],
+      SHARED_DOC_PATH[5]
     );
 
     const timer = setTimeout(() => {
@@ -627,9 +653,13 @@ export default function App() {
         attendance,
         updatedAt: new Date().toISOString()
       })
-        .then(() => setCloudStatus('synced'))
+        .then(() => {
+          setCloudErrorDetail('');
+          setCloudStatus('synced');
+        })
         .catch((err) => {
           console.error('Error guardando en nube:', err);
+          setCloudErrorDetail(err?.code || err?.message || 'Error guardando');
           setCloudStatus('error');
         });
     }, 300);
@@ -890,13 +920,20 @@ export default function App() {
               </div>
             )}
             {cloudStatus === 'error' && (
-              <div
-                title="Revisa que en Firebase Authentication esté activado el inicio de sesión Anónimo y Firestore en modo prueba."
+              <button
+                type="button"
+                onClick={() =>
+                  notify(
+                    `Detalle Firebase: ${cloudErrorDetail || 'Verifica Authentication Anónimo y Firestore'}`,
+                    'error'
+                  )
+                }
+                title={cloudErrorDetail || 'Revisa Firebase Authentication y Firestore'}
                 className="flex items-center gap-1 text-[11px] font-bold bg-red-500/30 border border-red-300/40 text-red-100 px-2.5 py-1 rounded-full"
               >
                 <CloudOff className="w-3.5 h-3.5" />
                 <span>Revisar Firebase</span>
-              </div>
+              </button>
             )}
             {cloudStatus === 'local-only' && (
               <div
