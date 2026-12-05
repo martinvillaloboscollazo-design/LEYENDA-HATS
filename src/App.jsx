@@ -11,33 +11,24 @@ import {
   Search,
   CheckCircle2,
   AlertTriangle,
-  ArrowRight,
   Printer,
   RotateCcw,
   Trash2,
   Edit3,
   FileText,
   ChevronRight,
-  DollarSign,
   TrendingUp,
   Layers,
   UserCheck,
   Calendar,
   Phone,
-  Award,
   X,
-  Check,
-  Filter,
   Sparkles,
   Download,
   Upload,
   Gift,
-  Calculator,
   ClipboardCheck,
   Briefcase,
-  Clock,
-  UserX,
-  AlertCircle,
   Cloud,
   CloudOff,
   RefreshCw
@@ -57,7 +48,7 @@ import {
 } from 'firebase/firestore';
 
 // ============================================================================
-// CONFIGURACIÓN DE SINCRONIZACIÓN EN TIEMPO REAL (FIREBASE CLOUD)
+// CONFIGURACIÓN DE SINCRONIZACIÓN EN TIEMPO REAL (FIREBASE CLOUD - LEYENDA HATS)
 // ============================================================================
 const USER_FIREBASE_CONFIG = {
   apiKey: "AIzaSyCNs-kIzf-F5d1bL7yNDwtlrGwPgcQhM4s",
@@ -68,7 +59,6 @@ const USER_FIREBASE_CONFIG = {
   appId: "1:787251878253:web:d6eae5e532cda1ff18e264"
 };
 
-// Detecta automáticamente si existe configuración de entorno o la del usuario
 const resolvedFirebaseConfig = (() => {
   if (typeof __firebase_config !== 'undefined' && __firebase_config) {
     try {
@@ -93,9 +83,6 @@ const db = firebaseApp ? getFirestore(firebaseApp) : null;
 const cloudAppId =
   typeof __app_id !== 'undefined' && __app_id ? __app_id : 'leyenda-hats-erp';
 
-// ============================================================================
-// DATOS INICIALES DE EJEMPLO (CONTEXTO MÉXICO - LEYENDA HATS)
-// ============================================================================
 const INITIAL_JOB_POSITIONS = [
   {
     id: 'POS-01',
@@ -361,7 +348,7 @@ const INITIAL_EMPLOYEES = [
     role: 'Maestro Hormador y Prensado',
     department: 'Producción / Taller',
     payType: 'Destajo / Pieza',
-    rate: 85, // MXN por sombrero hormado
+    rate: 85,
     hireDate: '2022-03-14',
     phone: '477-312-8890',
     status: 'Activo'
@@ -372,7 +359,7 @@ const INITIAL_EMPLOYEES = [
     role: 'Costurera / Tafileteado y Forros',
     department: 'Confección',
     payType: 'Sueldo Fijo Semanal',
-    rate: 2800, // MXN semanal
+    rate: 2800,
     hireDate: '2023-06-01',
     phone: '477-490-1123',
     status: 'Activo'
@@ -383,7 +370,7 @@ const INITIAL_EMPLOYEES = [
     role: 'Planchador y Acabado Final',
     department: 'Producción / Taller',
     payType: 'Destajo / Pieza',
-    rate: 65, // MXN por sombrero
+    rate: 65,
     hireDate: '2023-09-18',
     phone: '477-615-4402',
     status: 'Activo'
@@ -413,31 +400,26 @@ const INITIAL_EMPLOYEES = [
 ];
 
 const INITIAL_ATTENDANCE = [
-  // Semana actual (20 al 25 Nov 2026) con datos realistas
   { date: '2026-11-20', employeeId: 'EMP-01', status: 'Presente', checkIn: '08:00', note: '' },
   { date: '2026-11-20', employeeId: 'EMP-02', status: 'Presente', checkIn: '08:02', note: '' },
   { date: '2026-11-20', employeeId: 'EMP-03', status: 'Retardo', checkIn: '08:25', note: 'Tráfico' },
   { date: '2026-11-20', employeeId: 'EMP-04', status: 'Presente', checkIn: '07:58', note: '' },
   { date: '2026-11-20', employeeId: 'EMP-05', status: 'Presente', checkIn: '08:55', note: '' },
-
   { date: '2026-11-21', employeeId: 'EMP-01', status: 'Presente', checkIn: '07:59', note: '' },
   { date: '2026-11-21', employeeId: 'EMP-02', status: 'Presente', checkIn: '08:00', note: '' },
   { date: '2026-11-21', employeeId: 'EMP-03', status: 'Presente', checkIn: '08:05', note: '' },
   { date: '2026-11-21', employeeId: 'EMP-04', status: 'Falta', checkIn: '', note: 'Falta injustificada' },
   { date: '2026-11-21', employeeId: 'EMP-05', status: 'Presente', checkIn: '09:00', note: '' },
-
   { date: '2026-11-23', employeeId: 'EMP-01', status: 'Presente', checkIn: '08:00', note: '' },
   { date: '2026-11-23', employeeId: 'EMP-02', status: 'Presente', checkIn: '08:01', note: '' },
   { date: '2026-11-23', employeeId: 'EMP-03', status: 'Presente', checkIn: '08:00', note: '' },
   { date: '2026-11-23', employeeId: 'EMP-04', status: 'Presente', checkIn: '08:03', note: '' },
   { date: '2026-11-23', employeeId: 'EMP-05', status: 'Permiso / Incapacidad', checkIn: '', note: 'Cita médica IMSS' },
-
   { date: '2026-11-24', employeeId: 'EMP-01', status: 'Presente', checkIn: '07:55', note: '' },
   { date: '2026-11-24', employeeId: 'EMP-02', status: 'Presente', checkIn: '08:00', note: '' },
   { date: '2026-11-24', employeeId: 'EMP-03', status: 'Presente', checkIn: '08:02', note: '' },
   { date: '2026-11-24', employeeId: 'EMP-04', status: 'Presente', checkIn: '08:00', note: '' },
   { date: '2026-11-24', employeeId: 'EMP-05', status: 'Presente', checkIn: '08:58', note: '' },
-
   { date: '2026-11-25', employeeId: 'EMP-01', status: 'Presente', checkIn: '08:00', note: '' },
   { date: '2026-11-25', employeeId: 'EMP-02', status: 'Presente', checkIn: '08:00', note: '' },
   { date: '2026-11-25', employeeId: 'EMP-03', status: 'Presente', checkIn: '08:04', note: '' },
@@ -472,7 +454,6 @@ const INITIAL_PAYROLLS = [
   }
 ];
 
-// Formateador de Moneda MXN
 const formatMXN = (amount) => {
   return new Intl.NumberFormat('es-MX', {
     style: 'currency',
@@ -481,22 +462,16 @@ const formatMXN = (amount) => {
   }).format(amount || 0);
 };
 
-// ============================================================================
-// COMPONENTE PRINCIPAL: SOMBREROS ERP
-// ============================================================================
 export default function App() {
-  // Navegación entre vistas ('apps' = App Switcher principal estilo Odoo)
   const [activeApp, setActiveApp] = useState('apps');
 
-  // Estado de conexión en tiempo real con la nube
   const [cloudUser, setCloudUser] = useState(null);
   const [cloudStatus, setCloudStatus] = useState(
     db ? 'connecting' : 'local-only'
-  ); // 'connecting' | 'synced' | 'saving' | 'error' | 'local-only'
+  );
   const isRemoteUpdateRef = React.useRef(false);
   const hasLoadedInitialCloudRef = React.useRef(false);
 
-  // Estados persistentes (Nube en tiempo real + respaldo en memoria)
   const [inventory, setInventory] = useState(() => {
     const saved = localStorage.getItem('sombreros_erp_inventory_v1');
     return saved ? JSON.parse(saved) : INITIAL_INVENTORY;
@@ -532,7 +507,6 @@ export default function App() {
     return saved ? JSON.parse(saved) : INITIAL_ATTENDANCE;
   });
 
-  // Notificaciones Toast estilo Odoo
   const [toast, setToast] = useState(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const fileInputRef = React.useRef(null);
@@ -542,9 +516,6 @@ export default function App() {
     setTimeout(() => setToast(null), 3800);
   };
 
-  // ==========================================================================
-  // 1. AUTENTICACIÓN CON FIREBASE (PARA SINCRONIZACIÓN MULTI-DISPOSITIVO)
-  // ==========================================================================
   useEffect(() => {
     if (!auth) return;
     const initAuth = async () => {
@@ -566,9 +537,6 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // ==========================================================================
-  // 2. ESCUCHA EN TIEMPO REAL DE LA BASE DE DATOS COMPARTIDA (LEYENDA HATS)
-  // ==========================================================================
   useEffect(() => {
     if (!db || !cloudUser) return;
 
@@ -601,7 +569,6 @@ export default function App() {
             isRemoteUpdateRef.current = false;
           }, 150);
         } else {
-          // Primera vez que se conecta: subir el estado actual a la nube
           hasLoadedInitialCloudRef.current = true;
           setDoc(sharedDocRef, {
             inventory,
@@ -626,9 +593,6 @@ export default function App() {
     return () => unsubscribe();
   }, [cloudUser]);
 
-  // ==========================================================================
-  // 3. GUARDADO AUTOMÁTICO LOCAL Y EN LA NUBE EN TIEMPO REAL
-  // ==========================================================================
   useEffect(() => {
     localStorage.setItem('sombreros_erp_inventory_v1', JSON.stringify(inventory));
     localStorage.setItem('sombreros_erp_sales_v1', JSON.stringify(sales));
@@ -682,7 +646,6 @@ export default function App() {
     cloudUser
   ]);
 
-  // Restaurar datos de demostración
   const handleResetDemoData = () => {
     setInventory(INITIAL_INVENTORY);
     setSales(INITIAL_SALES);
@@ -695,7 +658,6 @@ export default function App() {
     notify('Datos de ejemplo de Leyenda Hats restaurados.');
   };
 
-  // Exportar respaldo completo en JSON (para mover entre PC y Celular)
   const handleExportBackup = () => {
     try {
       const backupPayload = {
@@ -728,7 +690,6 @@ export default function App() {
     }
   };
 
-  // Importar respaldo JSON desde PC o Celular
   const handleImportBackup = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -758,25 +719,19 @@ export default function App() {
     reader.readAsText(file);
   };
 
-  // ==========================================================================
-  // CÁLCULOS DE KPIs EN TIEMPO REAL
-  // ==========================================================================
   const kpis = useMemo(() => {
-    // Ventas confirmadas o pagadas (con IVA)
     const activeSales = sales.filter((s) => s.status !== 'Cotización');
     const monthlySalesTotal = activeSales.reduce((acc, order) => {
       const sub = order.items.reduce((sum, it) => sum + it.qty * it.unitPrice, 0);
       return acc + sub * 1.16;
     }, 0);
 
-    // Compras pendientes por recibir
     const pendingPurchases = purchases.filter((p) => p.status !== 'Recibido en Almacén');
     const pendingPurchasesTotal = pendingPurchases.reduce((acc, po) => {
       const sub = po.items.reduce((sum, it) => sum + it.qty * it.unitCost, 0);
       return acc + sub * 1.16;
     }, 0);
 
-    // Valor del inventario (valuado a costo)
     const finishedStockValue = inventory
       .filter((i) => i.category === 'Sombrero Terminado')
       .reduce((sum, i) => sum + i.stock * i.cost, 0);
@@ -786,11 +741,8 @@ export default function App() {
       .reduce((sum, i) => sum + i.stock * i.cost, 0);
 
     const lowStockCount = inventory.filter((i) => i.stock <= i.minStock).length;
-
-    // Personal activo
     const activeEmployeesCount = employees.filter((e) => e.status === 'Activo').length;
 
-    // Nómina semanal más reciente
     const latestPayroll = payrolls[payrolls.length - 1];
     const weeklyPayrollTotal = latestPayroll
       ? latestPayroll.entries.reduce((sum, entry) => {
@@ -818,9 +770,6 @@ export default function App() {
     };
   }, [inventory, sales, purchases, employees, payrolls]);
 
-  // ==========================================================================
-  // DEFINICIÓN DE APPS ESTILO ODOO
-  // ==========================================================================
   const appsList = [
     {
       id: 'ventas',
@@ -884,12 +833,8 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] text-[#212529] font-sans flex flex-col">
-      {/* =====================================================================
-          BARRA SUPERIOR ESTILO ODOO ENTERPRISE (#714B67) - LEYENDA HATS
-         ===================================================================== */}
       <header className="bg-[#714B67] text-white shadow-md sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
-          {/* Izquierda: Botón App Switcher (9 puntos) + Marca + Breadcrumb */}
           <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
             <button
               onClick={() => setActiveApp('apps')}
@@ -921,9 +866,7 @@ export default function App() {
             )}
           </div>
 
-          {/* Derecha: Estado en Tiempo Real + Respaldo JSON + Apps + Demo */}
           <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
-            {/* Indicador visual de Sincronización en Tiempo Real */}
             {cloudStatus === 'synced' && (
               <div
                 title="Conectado en tiempo real: todos los cambios se ven al instante en PC y celular"
@@ -946,9 +889,18 @@ export default function App() {
                 <span className="hidden sm:inline">Conectando...</span>
               </div>
             )}
+            {cloudStatus === 'error' && (
+              <div
+                title="Revisa que en Firebase Authentication esté activado el inicio de sesión Anónimo y Firestore en modo prueba."
+                className="flex items-center gap-1 text-[11px] font-bold bg-red-500/30 border border-red-300/40 text-red-100 px-2.5 py-1 rounded-full"
+              >
+                <CloudOff className="w-3.5 h-3.5" />
+                <span>Revisar Firebase</span>
+              </div>
+            )}
             {cloudStatus === 'local-only' && (
               <div
-                title="Modo local activo. Agrega tu configuración de Firebase para sincronizar en tiempo real entre dispositivos."
+                title="Modo local activo."
                 className="flex items-center gap-1 text-[11px] font-semibold bg-white/10 text-white/80 px-2.5 py-1 rounded-full"
               >
                 <CloudOff className="w-3.5 h-3.5" />
@@ -966,7 +918,7 @@ export default function App() {
 
             <button
               onClick={handleExportBackup}
-              title="Exportar Respaldo (.json) para PC o Celular"
+              title="Exportar Respaldo (.json)"
               className="flex items-center gap-1 text-xs bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded font-medium transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
@@ -1003,7 +955,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* Sub-barra de navegación rápida entre módulos cuando estás dentro de uno */}
         {activeApp !== 'apps' && (
           <nav className="bg-white border-b border-gray-200 text-gray-700 overflow-x-auto">
             <div className="max-w-7xl mx-auto px-3 sm:px-6 flex items-center space-x-1 sm:space-x-2 h-11">
@@ -1035,9 +986,6 @@ export default function App() {
         )}
       </header>
 
-      {/* =====================================================================
-          NOTIFICACIÓN FLOTANTE (TOAST)
-         ===================================================================== */}
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 animate-bounce">
           <div
@@ -1057,9 +1005,6 @@ export default function App() {
         </div>
       )}
 
-      {/* =====================================================================
-          MODAL DE CONFIRMACIÓN PARA RESTAURAR DATOS
-         ===================================================================== */}
       {showResetConfirm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
@@ -1088,9 +1033,6 @@ export default function App() {
         </div>
       )}
 
-      {/* =====================================================================
-          CONTENIDO PRINCIPAL (APP SWITCHER O MÓDULO ACTIVO)
-         ===================================================================== */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
         {activeApp === 'apps' && (
           <AppSwitcherHome
@@ -1172,7 +1114,6 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer discreto */}
       <footer className="bg-white border-t border-gray-200 py-3 px-4 text-center text-xs text-gray-500">
         LEYENDA HATS • ERP Fábrica & Comercializadora de Sombreros (MXN) •{' '}
         {cloudStatus === 'synced' || cloudStatus === 'saving'
@@ -1183,15 +1124,11 @@ export default function App() {
   );
 }
 
-// ============================================================================
-// 1. PANTALLA PRINCIPAL: APP SWITCHER ESTILO ODOO + RESUMEN EJECUTIVO
-// ============================================================================
 function AppSwitcherHome({ appsList, onSelectApp, kpis, inventory, sales }) {
   const lowStockItems = inventory.filter((i) => i.stock <= i.minStock);
 
   return (
     <div className="space-y-8">
-      {/* Encabezado de bienvenida */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-5 rounded-xl border border-gray-200/80 shadow-sm">
         <div>
           <div className="text-xs font-extrabold uppercase tracking-wider text-[#714B67]">
@@ -1210,7 +1147,6 @@ function AppSwitcherHome({ appsList, onSelectApp, kpis, inventory, sales }) {
         </div>
       </div>
 
-      {/* Grid de Aplicaciones estilo Odoo */}
       <div>
         <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3 px-1">
           Módulos Instalados
@@ -1245,7 +1181,6 @@ function AppSwitcherHome({ appsList, onSelectApp, kpis, inventory, sales }) {
         </div>
       </div>
 
-      {/* Indicadores Clave (KPIs) en tiempo real */}
       <div>
         <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3 px-1">
           Indicadores Clave del Negocio (Tiempo Real)
@@ -1331,9 +1266,7 @@ function AppSwitcherHome({ appsList, onSelectApp, kpis, inventory, sales }) {
         </div>
       </div>
 
-      {/* Alertas de Reabastecimiento y Actividad Reciente */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Alertas de inventario bajo */}
         <div className="bg-white rounded-xl border border-gray-200/80 shadow-sm p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-bold text-gray-900 flex items-center gap-2">
@@ -1370,7 +1303,6 @@ function AppSwitcherHome({ appsList, onSelectApp, kpis, inventory, sales }) {
           )}
         </div>
 
-        {/* Últimos pedidos de venta */}
         <div className="bg-white rounded-xl border border-gray-200/80 shadow-sm p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-bold text-gray-900 flex items-center gap-2">
@@ -1410,9 +1342,6 @@ function AppSwitcherHome({ appsList, onSelectApp, kpis, inventory, sales }) {
   );
 }
 
-// ============================================================================
-// 2. MÓDULO DE INVENTARIO (SOMBREROS TERMINADOS Y MATERIA PRIMA - EDICIÓN TOTAL)
-// ============================================================================
 function InventoryModule({ inventory, setInventory, notify }) {
   const [activeTab, setActiveTab] = useState('Sombrero Terminado');
   const [searchTerm, setSearchTerm] = useState('');
@@ -1420,7 +1349,6 @@ function InventoryModule({ inventory, setInventory, notify }) {
   const [editingItem, setEditingItem] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  // Formulario de producto/insumo (crear o editar)
   const [form, setForm] = useState({
     sku: '',
     name: '',
@@ -1538,7 +1466,6 @@ function InventoryModule({ inventory, setInventory, notify }) {
 
   return (
     <div className="space-y-5">
-      {/* Barra de Control Odoo */}
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-gray-900">Inventario de Sombrerería</h1>
@@ -1569,7 +1496,6 @@ function InventoryModule({ inventory, setInventory, notify }) {
         </div>
       </div>
 
-      {/* Pestañas de Categoría */}
       <div className="flex space-x-2 border-b border-gray-200 overflow-x-auto">
         {['Sombrero Terminado', 'Materia Prima', 'Todos'].map((tab) => {
           const count =
@@ -1595,7 +1521,6 @@ function InventoryModule({ inventory, setInventory, notify }) {
         })}
       </div>
 
-      {/* Tabla de Inventario */}
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
@@ -1700,7 +1625,6 @@ function InventoryModule({ inventory, setInventory, notify }) {
         </div>
       </div>
 
-      {/* Modal Confirmar Eliminación */}
       {deleteTarget && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl border border-gray-100">
@@ -1726,7 +1650,6 @@ function InventoryModule({ inventory, setInventory, notify }) {
         </div>
       )}
 
-      {/* Modal para Agregar / Editar Producto o Insumo */}
       {showModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 max-h-[90vh] overflow-y-auto">
@@ -1886,9 +1809,6 @@ function InventoryModule({ inventory, setInventory, notify }) {
   );
 }
 
-// ============================================================================
-// 3. MÓDULO DE VENTAS (CREAR, EDITAR PRECIOS/CANTIDADES/CLIENTES Y REMISIONES)
-// ============================================================================
 function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showSaleModal, setShowSaleModal] = useState(false);
@@ -1897,7 +1817,6 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
 
   const hatsCatalog = inventory.filter((i) => i.category === 'Sombrero Terminado');
 
-  // Estado para crear o editar venta
   const [customer, setCustomer] = useState('');
   const [customerType, setCustomerType] = useState('Mayorista');
   const [saleDate, setSaleDate] = useState(new Date().toISOString().slice(0, 10));
@@ -1937,7 +1856,6 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
     setShowSaleModal(true);
   };
 
-  // Cambiar estado del flujo Odoo y descontar stock automáticamente
   const handleAdvanceStatus = (order, nextStatus) => {
     let updatedInventory = [...inventory];
     let shouldDeduct = !order.stockDeducted && nextStatus !== 'Cotización';
@@ -2006,10 +1924,8 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
     }
 
     if (editingOrder) {
-      // Si el pedido ya había descontado stock, ajustamos la diferencia de unidades
       if (editingOrder.stockDeducted) {
         let tempInv = [...inventory];
-        // Devolver lo anterior y restar lo nuevo
         editingOrder.items.forEach((oldLine) => {
           tempInv = tempInv.map((p) =>
             p.id === oldLine.productId ? { ...p, stock: p.stock + oldLine.qty } : p
@@ -2067,7 +1983,6 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
 
   const confirmDeleteSale = () => {
     if (!deleteTarget) return;
-    // Si ya había descontado inventario, devolver unidades
     if (deleteTarget.stockDeducted) {
       let restoredInv = [...inventory];
       deleteTarget.items.forEach((line) => {
@@ -2087,7 +2002,6 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
 
   return (
     <div className="space-y-5">
-      {/* Encabezado */}
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-gray-900">Ventas y Cotizaciones</h1>
@@ -2105,7 +2019,6 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
         </button>
       </div>
 
-      {/* Vista Detalle estilo Formulario Odoo */}
       {selectedOrder && (
         <div className="bg-white rounded-xl border border-gray-200 shadow-md overflow-hidden">
           <div className="bg-gray-50 border-b border-gray-200 px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -2262,7 +2175,6 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
         </div>
       )}
 
-      {/* Listado de Pedidos */}
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
@@ -2337,7 +2249,6 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
         </div>
       </div>
 
-      {/* Modal Confirmar Eliminación */}
       {deleteTarget && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl border border-gray-100">
@@ -2363,7 +2274,6 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
         </div>
       )}
 
-      {/* Modal Crear / Editar Venta */}
       {showSaleModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-2xl w-full p-6 shadow-2xl border border-gray-100 max-h-[90vh] overflow-y-auto">
@@ -2534,7 +2444,6 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
                 />
               </div>
 
-              {/* Resumen previo */}
               {(() => {
                 const sub = orderLines.reduce(
                   (acc, l) => acc + Number(l.unitPrice || 0) * Number(l.qty || 0),
@@ -2575,9 +2484,6 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
   );
 }
 
-// ============================================================================
-// 4. MÓDULO DE COMPRAS (CREAR, EDITAR COSTOS/CANTIDADES Y ENTRADA A ALMACÉN)
-// ============================================================================
 function PurchasesModule({ purchases, setPurchases, inventory, setInventory, notify }) {
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
   const [editingPO, setEditingPO] = useState(null);
@@ -2667,7 +2573,6 @@ function PurchasesModule({ purchases, setPurchases, inventory, setInventory, not
     if (validItems.length === 0) return;
 
     if (editingPO) {
-      // Si ya se había recibido en almacén, ajustamos diferencia de stock y costo
       if (editingPO.stockAdded) {
         let tempInv = [...inventory];
         editingPO.items.forEach((oldLine) => {
@@ -2840,7 +2745,6 @@ function PurchasesModule({ purchases, setPurchases, inventory, setInventory, not
         </div>
       </div>
 
-      {/* Modal Confirmar Eliminación */}
       {deleteTarget && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl border border-gray-100">
@@ -2868,7 +2772,6 @@ function PurchasesModule({ purchases, setPurchases, inventory, setInventory, not
         </div>
       )}
 
-      {/* Modal Crear / Editar Orden de Compra */}
       {showPurchaseModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-xl w-full p-6 shadow-2xl border border-gray-100 max-h-[90vh] overflow-y-auto">
@@ -3040,9 +2943,6 @@ function PurchasesModule({ purchases, setPurchases, inventory, setInventory, not
   );
 }
 
-// ============================================================================
-// 5. MÓDULO DE PERSONAL + CATÁLOGO DE PUESTOS DE TRABAJO (EDITABLE)
-// ============================================================================
 function EmployeesModule({
   employees,
   setEmployees,
@@ -3050,12 +2950,11 @@ function EmployeesModule({
   setJobPositions,
   notify
 }) {
-  const [subTab, setSubTab] = useState('empleados'); // 'empleados' | 'puestos'
+  const [subTab, setSubTab] = useState('empleados');
   const [showEmpModal, setShowEmpModal] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [deleteEmpTarget, setDeleteEmpTarget] = useState(null);
 
-  // Modal y edición de Puestos de Trabajo
   const [showPosModal, setShowPosModal] = useState(false);
   const [editingPosition, setEditingPosition] = useState(null);
   const [posForm, setPosForm] = useState({
@@ -3108,7 +3007,6 @@ function EmployeesModule({
     setShowEmpModal(true);
   };
 
-  // Al elegir un puesto del catálogo dinámico, auto-rellenar departamento y tarifa sugerida
   const handleSelectPositionForEmployee = (selectedTitle) => {
     const found = jobPositions.find((p) => p.title === selectedTitle);
     if (found) {
@@ -3165,7 +3063,6 @@ function EmployeesModule({
     );
   };
 
-  // Funciones CRUD para Puestos de Trabajo
   const openCreatePosModal = () => {
     setEditingPosition(null);
     setPosForm({
@@ -3223,7 +3120,6 @@ function EmployeesModule({
 
   return (
     <div className="space-y-5">
-      {/* Barra superior con pestañas Personal vs Puestos de Trabajo */}
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
@@ -3280,7 +3176,6 @@ function EmployeesModule({
         </div>
       </div>
 
-      {/* SUB-PESTAÑA 1: TARJETAS DE EMPLEADOS */}
       {subTab === 'empleados' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {employees.map((emp) => (
@@ -3367,7 +3262,6 @@ function EmployeesModule({
         </div>
       )}
 
-      {/* SUB-PESTAÑA 2: CATÁLOGO DE PUESTOS DE TRABAJO */}
       {subTab === 'puestos' && (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
@@ -3439,7 +3333,6 @@ function EmployeesModule({
         </div>
       )}
 
-      {/* Modal Confirmar Eliminación de Empleado */}
       {deleteEmpTarget && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl border border-gray-100">
@@ -3467,7 +3360,6 @@ function EmployeesModule({
         </div>
       )}
 
-      {/* Modal Alta / Edición de Empleado */}
       {showEmpModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-gray-100 max-h-[90vh] overflow-y-auto">
@@ -3608,7 +3500,6 @@ function EmployeesModule({
         </div>
       )}
 
-      {/* Modal Crear / Editar Puesto de Trabajo */}
       {showPosModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-gray-100">
@@ -3732,16 +3623,12 @@ function EmployeesModule({
   );
 }
 
-// ============================================================================
-// 6. MÓDULO DE REGISTRO DE ASISTENCIA (PASE DE LISTA DIARIO + RESUMEN SEMANAL)
-// ============================================================================
 function AttendanceModule({ attendance, setAttendance, employees, notify }) {
   const [selectedDate, setSelectedDate] = useState('2026-11-25');
-  const [viewMode, setViewMode] = useState('diario'); // 'diario' | 'resumen'
+  const [viewMode, setViewMode] = useState('diario');
 
   const activeEmployees = employees.filter((e) => e.status === 'Activo');
 
-  // Obtener registro de asistencia de un empleado en la fecha seleccionada
   const getRecordFor = (employeeId, dateStr) => {
     return (
       attendance.find((a) => a.date === dateStr && a.employeeId === employeeId) || {
@@ -3754,7 +3641,6 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
     );
   };
 
-  // Marcar o actualizar asistencia individual
   const handleSetStatus = (employeeId, status) => {
     const defaultTime =
       status === 'Presente' ? '08:00' : status === 'Retardo' ? '08:20' : '';
@@ -3802,7 +3688,6 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
     });
   };
 
-  // Marcar a todos como Presente en la fecha seleccionada
   const handleMarkAllPresent = () => {
     setAttendance((prev) => {
       const filtered = prev.filter((a) => a.date !== selectedDate);
@@ -3818,7 +3703,6 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
     notify(`Pase de lista completo: Todos marcados como "Presente" el ${selectedDate}.`);
   };
 
-  // Contadores del día seleccionado
   const dailySummary = useMemo(() => {
     let presentes = 0;
     let retardos = 0;
@@ -3836,7 +3720,6 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
     return { presentes, retardos, faltas, permisos };
   }, [attendance, activeEmployees, selectedDate]);
 
-  // Resumen acumulado por empleado (últimos 7 días desde selectedDate)
   const weeklyStatsByEmployee = useMemo(() => {
     const end = new Date(`${selectedDate}T23:59:59`);
     const start = new Date(end);
@@ -3869,7 +3752,6 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
 
   return (
     <div className="space-y-5">
-      {/* Encabezado y controles */}
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
@@ -3916,7 +3798,6 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
         </div>
       </div>
 
-      {/* Tarjetas de resumen rápido del día */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-white p-3.5 rounded-xl border border-emerald-200 shadow-sm">
           <div className="text-xs font-bold text-emerald-700 uppercase">Presentes</div>
@@ -3944,7 +3825,6 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
         </div>
       </div>
 
-      {/* VISTA 1: PASE DE LISTA DIARIO */}
       {viewMode === 'diario' && (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
           <div className="bg-gray-50 border-b border-gray-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -4049,7 +3929,6 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
         </div>
       )}
 
-      {/* VISTA 2: RESUMEN SEMANAL (ÚLTIMOS 7 DÍAS) */}
       {viewMode === 'resumen' && (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
           <div className="bg-gray-50 border-b border-gray-200 px-4 py-3 text-xs font-bold text-gray-700">
@@ -4102,19 +3981,13 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
   );
 }
 
-// ============================================================================
-// 7. MÓDULO DE NÓMINA SEMANAL (CONECTADO CON ASISTENCIA) + AGUINALDO (LFT)
-// ============================================================================
 function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify }) {
-  // Pestaña activa dentro de Nómina: 'semanal' | 'aguinaldo'
   const [payrollTab, setPayrollTab] = useState('semanal');
-
   const [selectedPayrollId, setSelectedPayrollId] = useState(
     payrolls[payrolls.length - 1]?.id || ''
   );
   const [receiptModal, setReceiptModal] = useState(null);
 
-  // Estados específicos para Cálculo de Aguinaldo (LFT México)
   const [aguinaldoYear, setAguinaldoYear] = useState(2026);
   const [aguinaldoOverrides, setAguinaldoOverrides] = useState({});
   const [aguinaldoReceiptModal, setAguinaldoReceiptModal] = useState(null);
@@ -4122,7 +3995,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
   const currentPayroll =
     payrolls.find((p) => p.id === selectedPayrollId) || payrolls[payrolls.length - 1];
 
-  // Crear nueva semana de nómina con los empleados activos actuales
   const handleCreateNewWeek = () => {
     const weekNum = 48 + payrolls.length;
     const newId = `NOM-2026-W${weekNum}`;
@@ -4145,7 +4017,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
     notify(`Nómina ${newId} generada en borrador con ${activeEmps.length} empleados activos.`);
   };
 
-  // Actualizar días, piezas producidas, bonos o deducciones
   const handleUpdateEntry = (employeeId, field, value) => {
     if (currentPayroll.status !== 'Borrador') return;
     setPayrolls(
@@ -4163,7 +4034,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
     );
   };
 
-  // Avanzar estado de nómina: Borrador -> Validada -> Pagada
   const handleChangePayrollStatus = (nextStatus) => {
     setPayrolls(
       payrolls.map((p) =>
@@ -4173,7 +4043,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
     notify(`Nómina ${currentPayroll.id} marcada como "${nextStatus}".`);
   };
 
-  // Sincronizar días asistidos y descuento por faltas desde el módulo de Asistencia
   const handleSyncAttendanceToPayroll = () => {
     if (!currentPayroll || currentPayroll.status !== 'Borrador') return;
 
@@ -4212,7 +4081,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
     notify('Asistencias y faltas sincronizadas con la nómina semanal.');
   };
 
-  // Cálculo detallado por renglón (incluyendo resumen de asistencia del empleado)
   const computedRows = useMemo(() => {
     if (!currentPayroll) return [];
     return currentPayroll.entries
@@ -4245,16 +4113,12 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
 
   const totalDispersion = computedRows.reduce((sum, r) => sum + r.netPay, 0);
 
-  // ==========================================================================
-  // CÁLCULO DE AGUINALDO CONFORME A LA LEY FEDERAL DEL TRABAJO (ART. 87 LFT)
-  // ==========================================================================
   const aguinaldoRows = useMemo(() => {
     const activeEmps = employees.filter((e) => e.status === 'Activo');
     const yearStart = new Date(`${aguinaldoYear}-01-01T00:00:00`);
     const yearEnd = new Date(`${aguinaldoYear}-12-31T23:59:59`);
 
     return activeEmps.map((emp) => {
-      // 1. Calcular días trabajados en el año en curso automáticamente desde hireDate
       const hire = new Date(`${emp.hireDate}T00:00:00`);
       let defaultDaysWorked = 365;
       if (!isNaN(hire.getTime())) {
@@ -4266,14 +4130,12 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
         }
       }
 
-      // 2. Calcular Salario Diario (Sueldo fijo semanal / 7, o promedio semanal destajo / 7)
       let defaultDailySalary = 0;
       let salaryBasisNote = '';
       if (emp.payType === 'Sueldo Fijo Semanal') {
         defaultDailySalary = emp.rate / 7;
         salaryBasisNote = `${formatMXN(emp.rate)} sem / 7 días`;
       } else {
-        // Promedio de unidades trabajadas en las nóminas registradas
         let totalUnits = 0;
         let countPayrolls = 0;
         payrolls.forEach((p) => {
@@ -4301,7 +4163,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
       const aguinaldoDays =
         override.aguinaldoDays !== undefined ? Number(override.aguinaldoDays) : 15;
 
-      // Fórmula LFT Art. 87: (Días trabajados en el año / 365) * Días de aguinaldo * Salario Diario
       const proportionalFactor = Math.min(365, Math.max(0, daysWorkedInYear)) / 365;
       const aguinaldoAmount = proportionalFactor * aguinaldoDays * dailySalary;
 
@@ -4331,7 +4192,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
 
   return (
     <div className="space-y-5">
-      {/* Barra superior con selector de sub-módulo (Nómina Semanal vs Aguinaldo LFT) */}
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
@@ -4342,7 +4202,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
           </p>
         </div>
 
-        {/* Pestañas internas */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex bg-gray-100 p-1 rounded-lg border border-gray-200">
             <button
@@ -4371,9 +4230,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
         </div>
       </div>
 
-      {/* =====================================================================
-          PESTAÑA 1: NÓMINA SEMANAL
-         ===================================================================== */}
       {payrollTab === 'semanal' && (
         <>
           <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -4403,7 +4259,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
             </div>
           </div>
 
-          {/* Pipeline de estados y acciones de la nómina actual */}
           {currentPayroll && (
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
               <div className="bg-gray-50 border-b border-gray-200 px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -4459,7 +4314,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
                 </div>
               </div>
 
-              {/* Tabla editable de nómina */}
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -4583,12 +4437,8 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
         </>
       )}
 
-      {/* =====================================================================
-          PESTAÑA 2: CÁLCULO DE AGUINALDO (LEY FEDERAL DEL TRABAJO - MÉXICO)
-         ===================================================================== */}
       {payrollTab === 'aguinaldo' && (
         <div className="space-y-4">
-          {/* Banner explicativo Art. 87 LFT + Selector de Año */}
           <div className="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
@@ -4623,7 +4473,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
             </div>
           </div>
 
-          {/* Tabla de Cálculo de Aguinaldo */}
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
@@ -4736,7 +4585,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
         </div>
       )}
 
-      {/* Modal de Recibo Individual de Nómina Semanal */}
       {receiptModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-gray-200 max-h-[90vh] overflow-y-auto">
@@ -4825,7 +4673,6 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
         </div>
       )}
 
-      {/* Modal de Recibo Individual de Aguinaldo (LFT) */}
       {aguinaldoReceiptModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-gray-200 max-h-[90vh] overflow-y-auto">
@@ -4929,9 +4776,6 @@ function empRateSuffix(payType) {
   return payType === 'Destajo / Pieza' ? '/ pza' : '/ sem';
 }
 
-// ============================================================================
-// COMPONENTE AUXILIAR: ETIQUETA DE ESTADO (STATUS BADGE)
-// ============================================================================
 function StatusBadge({ status }) {
   const stylesMap = {
     'Cotización': 'bg-amber-100 text-amber-800 border-amber-200',
@@ -4959,19 +4803,11 @@ function StatusBadge({ status }) {
   );
 }
 
-// ============================================================================
-// 7. MÓDULO DE REPORTES Y TABLERO EJECUTIVO
-// ============================================================================
 function ExecutiveDashboard({
   kpis,
   inventory,
-  sales,
-  purchases,
-  employees,
-  payrolls,
   onNavigate
 }) {
-  // Margen bruto estimado en sombreros terminados
   const hats = inventory.filter((i) => i.category === 'Sombrero Terminado');
 
   return (
@@ -4993,7 +4829,6 @@ function ExecutiveDashboard({
         </button>
       </div>
 
-      {/* Tarjetas Resumen Financiero */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
           <div className="text-xs font-bold uppercase text-gray-400">
@@ -5040,7 +4875,6 @@ function ExecutiveDashboard({
         </div>
       </div>
 
-      {/* Tabla de Rentabilidad por Modelo de Sombrero */}
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-200">
           <h3 className="font-bold text-gray-900">
