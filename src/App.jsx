@@ -33,7 +33,8 @@ import {
   Clock,
   Cloud,
   CloudOff,
-  RefreshCw
+  RefreshCw,
+  HandCoins
 } from 'lucide-react';
 import { initializeApp, getApps } from 'firebase/app';
 import {
@@ -358,6 +359,8 @@ const INITIAL_ATTENDANCE = [];
 
 const INITIAL_PAYROLLS = [];
 
+const INITIAL_LOANS = [];
+
 const formatMXN = (amount) =>
   new Intl.NumberFormat('es-MX', {
     style: 'currency',
@@ -410,6 +413,11 @@ export default function App() {
   const [attendance, setAttendance] = useState(() => {
     const saved = localStorage.getItem('sombreros_erp_attendance_v1');
     return saved ? JSON.parse(saved) : INITIAL_ATTENDANCE;
+  });
+
+  const [loans, setLoans] = useState(() => {
+    const saved = localStorage.getItem('sombreros_erp_loans_v1');
+    return saved ? JSON.parse(saved) : INITIAL_LOANS;
   });
 
   const [toast, setToast] = useState(null);
@@ -470,6 +478,7 @@ export default function App() {
           if (remoteData.payrolls) setPayrolls(remoteData.payrolls);
           if (remoteData.jobPositions) setJobPositions(remoteData.jobPositions);
           if (remoteData.attendance) setAttendance(remoteData.attendance);
+          if (remoteData.loans) setLoans(remoteData.loans);
           hasLoadedInitialCloudRef.current = true;
           setCloudStatus('synced');
           setTimeout(() => {
@@ -485,6 +494,7 @@ export default function App() {
             payrolls,
             jobPositions,
             attendance,
+            loans,
             updatedAt: new Date().toISOString()
           })
             .then(() => setCloudStatus('synced'))
@@ -511,6 +521,7 @@ export default function App() {
     localStorage.setItem('sombreros_erp_payrolls_v1', JSON.stringify(payrolls));
     localStorage.setItem('sombreros_erp_positions_v1', JSON.stringify(jobPositions));
     localStorage.setItem('sombreros_erp_attendance_v1', JSON.stringify(attendance));
+    localStorage.setItem('sombreros_erp_loans_v1', JSON.stringify(loans));
 
     if (!db || !cloudUser || !hasLoadedInitialCloudRef.current) return;
     if (isRemoteUpdateRef.current) return;
@@ -527,6 +538,7 @@ export default function App() {
         payrolls,
         jobPositions,
         attendance,
+        loans,
         updatedAt: new Date().toISOString()
       })
         .then(() => {
@@ -548,6 +560,7 @@ export default function App() {
     payrolls,
     jobPositions,
     attendance,
+    loans,
     cloudUser
   ]);
 
@@ -559,6 +572,7 @@ export default function App() {
     setPayrolls(INITIAL_PAYROLLS);
     setJobPositions(INITIAL_JOB_POSITIONS);
     setAttendance(INITIAL_ATTENDANCE);
+    setLoans(INITIAL_LOANS);
     setShowResetConfirm(false);
     notify('Datos de demostración restablecidos en la nube y localmente.');
   };
@@ -573,7 +587,8 @@ export default function App() {
       employees,
       payrolls,
       jobPositions,
-      attendance
+      attendance,
+      loans
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], {
       type: 'application/json'
@@ -602,6 +617,7 @@ export default function App() {
           setPayrolls(parsed.payrolls || []);
           if (parsed.jobPositions) setJobPositions(parsed.jobPositions);
           if (parsed.attendance) setAttendance(parsed.attendance);
+          if (parsed.loans) setLoans(parsed.loans);
           notify('Respaldo restaurado con éxito y sincronizado en vivo.');
         } else {
           notify('El archivo seleccionado no tiene un formato válido.', 'error');
@@ -646,11 +662,17 @@ export default function App() {
   const pendingPurchasesTotal = useMemo(() => {
     return purchases
       .filter((p) => p.status === 'Orden Enviada')
-      .reduce((acc, po) => {
-        const sub = po.items.reduce((sum, it) => sum + it.qty * it.unitCost, 0);
-        return acc + sub * (1 + IVA_RATE);
-      }, 0);
+      .reduce(
+        (acc, po) => acc + po.items.reduce((s, it) => s + it.qty * it.unitCost, 0),
+        0
+      );
   }, [purchases]);
+
+  const pendingLoansTotal = useMemo(() => {
+    return loans
+      .filter((l) => l.status === 'Activo')
+      .reduce((sum, l) => sum + Math.max(0, l.totalAmount - l.paidAmount), 0);
+  }, [loans]);
 
   const latestPayroll = payrolls[payrolls.length - 1];
   const weeklyPayrollTotal = latestPayroll
@@ -713,6 +735,14 @@ export default function App() {
       icon: Banknote,
       color: 'bg-[#2E8540]',
       badge: payrolls.filter((p) => p.status === 'Borrador').length || null
+    },
+    {
+      id: 'prestamos',
+      name: 'Préstamos',
+      subtitle: 'Adelantos y Descuentos',
+      icon: HandCoins,
+      color: 'bg-[#B45309]',
+      badge: loans.filter((l) => l.status === 'Activo').length || null
     },
     {
       id: 'reportes',
@@ -899,7 +929,7 @@ export default function App() {
               <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-4 text-center">
                 Módulos Instalados
               </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-4 max-w-6xl mx-auto">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4 max-w-6xl mx-auto">
                 {MODULES.map((mod) => {
                   const IconComp = mod.icon;
                   return (
@@ -934,7 +964,7 @@ export default function App() {
               <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3 text-center">
                 Indicadores Clave del Negocio (Tiempo Real)
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 max-w-6xl mx-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4 max-w-6xl mx-auto">
                 <div className="bg-white p-4 rounded-xl border border-gray-200/80 shadow-sm">
                   <div className="flex items-center justify-between text-gray-400 mb-1.5">
                     <span className="text-[11px] font-semibold uppercase">Ventas del Mes (c/IVA)</span>
@@ -999,95 +1029,21 @@ export default function App() {
                     Sueldo fijo + destajo
                   </p>
                 </div>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 max-w-6xl mx-auto">
-              <div className="bg-white rounded-xl border border-gray-200/80 shadow-sm p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-bold text-gray-900 flex items-center gap-2 text-sm sm:text-base">
-                    <AlertTriangle className="w-4 h-4 text-amber-500" />
-                    Alertas de Stock Mínimo ({lowStockItems.length})
-                  </h3>
-                  <button
-                    onClick={() => setActiveApp('inventario')}
-                    className="text-xs font-semibold text-[#017E84] hover:underline"
-                  >
-                    Ir a Inventario →
-                  </button>
-                </div>
-                {lowStockItems.length === 0 ? (
-                  <p className="text-sm text-gray-500 py-4 text-center">
-                    Todo el catálogo cuenta con existencias por encima del mínimo requerido.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-gray-100">
-                    {lowStockItems.map((item) => (
-                      <div
-                        key={item.id}
-                        className="py-2.5 flex items-center justify-between text-sm"
-                      >
-                        <div>
-                          <p className="font-semibold text-gray-800">{item.name}</p>
-                          <p className="text-xs text-gray-500">
-                            {item.category} • Mínimo: {item.minStock} uds
-                          </p>
-                        </div>
-                        <span className="bg-red-100 text-red-700 font-bold text-xs px-2.5 py-1 rounded-full">
-                          Quedan {item.stock} uds
-                        </span>
-                      </div>
-                    ))}
+                <div
+                  onClick={() => setActiveApp('prestamos')}
+                  className="bg-white p-4 rounded-xl border border-gray-200/80 shadow-sm cursor-pointer hover:border-amber-400 transition-colors"
+                >
+                  <div className="flex items-center justify-between text-gray-400 mb-1.5">
+                    <span className="text-[11px] font-semibold uppercase">Préstamos por Cobrar</span>
+                    <HandCoins className="w-4 h-4 text-amber-600" />
                   </div>
-                )}
-              </div>
-
-              <div className="bg-white rounded-xl border border-gray-200/80 shadow-sm p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-bold text-gray-900 flex items-center gap-2 text-sm sm:text-base">
-                    <ShoppingBag className="w-4 h-4 text-[#017E84]" />
-                    Últimos Pedidos de Sombreros
-                  </h3>
-                  <button
-                    onClick={() => setActiveApp('ventas')}
-                    className="text-xs font-semibold text-[#017E84] hover:underline"
-                  >
-                    Ver Ventas →
-                  </button>
-                </div>
-                <div className="divide-y divide-gray-100">
-                  {sales.slice(0, 4).map((order) => {
-                    const total =
-                      order.items.reduce((s, i) => s + i.qty * i.unitPrice, 0) *
-                      (1 + IVA_RATE);
-                    return (
-                      <div
-                        key={order.id}
-                        className="py-2.5 flex items-center justify-between text-sm"
-                      >
-                        <div>
-                          <p className="font-semibold text-gray-800">
-                            {order.id} — {order.customer}
-                          </p>
-                          <p className="text-xs text-gray-500">{order.date}</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-bold text-gray-900">{formatMXN(total)}</p>
-                          <span
-                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                              order.status === 'Entregado / Pagado'
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : order.status === 'Confirmado'
-                                ? 'bg-teal-100 text-teal-800'
-                                : 'bg-gray-100 text-gray-600'
-                            }`}
-                          >
-                            {order.status}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  <p className="text-xl font-extrabold text-gray-900">
+                    {formatMXN(pendingLoansTotal)}
+                  </p>
+                  <p className="text-[11px] text-amber-700 mt-1 font-medium">
+                    {loans.filter((l) => l.status === 'Activo').length} préstamos activos
+                  </p>
                 </div>
               </div>
             </div>
@@ -1147,6 +1103,17 @@ export default function App() {
             setPayrolls={setPayrolls}
             employees={employees}
             attendance={attendance}
+            loans={loans}
+            setLoans={setLoans}
+            notify={notify}
+          />
+        )}
+
+        {activeApp === 'prestamos' && (
+          <LoansModule
+            loans={loans}
+            setLoans={setLoans}
+            employees={employees}
             notify={notify}
           />
         )}
@@ -3514,7 +3481,15 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
 // ============================================================================
 // MÓDULO 6: NÓMINA SEMANAL (SUELDO + DESTAJO) Y CÁLCULO DE AGUINALDO (LFT MÉXICO)
 // ============================================================================
-function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify }) {
+function PayrollModule({
+  payrolls,
+  setPayrolls,
+  employees,
+  attendance,
+  loans,
+  setLoans,
+  notify
+}) {
   const [payrollTab, setPayrollTab] = useState('semanal');
   const [selectedPayrollId, setSelectedPayrollId] = useState(
     payrolls[payrolls.length - 1]?.id || ''
@@ -3610,6 +3585,18 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
         ).length;
         const faltas = rangeAtt.filter((a) => a.status === 'Falta').length;
         const dailyRate = emp.rate / 6;
+        const absenceDeduction =
+          emp.payType === 'Sueldo Fijo Semanal' && faltas > 0
+            ? Math.round(faltas * dailyRate)
+            : 0;
+
+        const empActiveLoans = (loans || []).filter(
+          (l) => l.employeeId === emp.id && l.status === 'Activo'
+        );
+        const loanDeduction = empActiveLoans.reduce((sum, l) => {
+          const remaining = Math.max(0, l.totalAmount - l.paidAmount);
+          return sum + Math.min(remaining, l.weeklyDeduction);
+        }, 0);
 
         return {
           employeeId: emp.id,
@@ -3620,10 +3607,8 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
               ? Math.min(6, attended)
               : 6,
           bonus: 0,
-          deductions:
-            emp.payType === 'Sueldo Fijo Semanal' && faltas > 0
-              ? Math.round(faltas * dailyRate)
-              : 0
+          loanDeduction,
+          deductions: absenceDeduction + loanDeduction
         };
       })
     };
@@ -3631,7 +3616,7 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
     setPayrolls([...payrolls, newPayroll]);
     setSelectedPayrollId(newId);
     setShowNewWeekModal(false);
-    notify(`Nómina "${newPayroll.period}" creada con ${activeEmps.length} empleados activos.`);
+    notify(`Nómina "${newPayroll.period}" creada con descuentos de préstamos aplicados.`);
   };
 
   const handleConfirmDeletePayroll = () => {
@@ -3691,20 +3676,33 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
               )
             );
 
+            const empActiveLoans = (loans || []).filter(
+              (l) => l.employeeId === emp.id && l.status === 'Activo'
+            );
+            const loanDeduction = empActiveLoans.reduce((sum, l) => {
+              const remaining = Math.max(0, l.totalAmount - l.paidAmount);
+              return sum + Math.min(remaining, l.weeklyDeduction);
+            }, 0);
+
             if (emp.payType === 'Sueldo Fijo Semanal') {
               const dailyRate = emp.rate / 6;
               return {
                 ...ent,
                 unitsWorked: attendedDays > 0 ? attendedDays : ent.unitsWorked,
-                deductions: Math.round(faltasCount * dailyRate)
+                loanDeduction,
+                deductions: Math.round(faltasCount * dailyRate) + loanDeduction
               };
             }
-            return ent;
+            return {
+              ...ent,
+              loanDeduction,
+              deductions: loanDeduction
+            };
           })
         };
       })
     );
-    notify('Asistencias y faltas del periodo sincronizadas con la nómina.');
+    notify('Asistencias, faltas y descuentos de préstamos actualizados.');
   };
 
   const computedRows = useMemo(() => {
@@ -3747,12 +3745,49 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
 
   const approvePayroll = () => {
     if (!currentPayroll) return;
+
+    if (loans && setLoans) {
+      const updatedLoans = loans.map((loan) => {
+        if (loan.status !== 'Activo') return loan;
+        const entry = currentPayroll.entries.find(
+          (e) => e.employeeId === loan.employeeId
+        );
+        if (!entry || entry.deductions <= 0) return loan;
+
+        const remaining = Math.max(0, loan.totalAmount - loan.paidAmount);
+        const applied = Math.min(
+          remaining,
+          entry.loanDeduction !== undefined
+            ? Math.min(entry.loanDeduction, entry.deductions)
+            : Math.min(loan.weeklyDeduction, entry.deductions)
+        );
+        if (applied <= 0) return loan;
+
+        const nextPaid = loan.paidAmount + applied;
+        const isLiquidated = nextPaid >= loan.totalAmount;
+        return {
+          ...loan,
+          paidAmount: nextPaid,
+          status: isLiquidated ? 'Liquidado' : 'Activo',
+          history: [
+            ...(loan.history || []),
+            {
+              date: new Date().toISOString().slice(0, 10),
+              amount: applied,
+              note: `Descuento vía ${currentPayroll.period}`
+            }
+          ]
+        };
+      });
+      setLoans(updatedLoans);
+    }
+
     setPayrolls(
       payrolls.map((p) =>
         p.id === currentPayroll.id ? { ...p, status: 'Pagada' } : p
       )
     );
-    notify(`Nómina ${currentPayroll.period} aprobada y dispersada.`);
+    notify(`Nómina ${currentPayroll.period} aprobada y abonos de préstamos descontados.`);
   };
 
   const aguinaldoRows = useMemo(() => {
@@ -3935,7 +3970,7 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
                       className="text-xs font-bold text-[#714B67] bg-purple-100 hover:bg-purple-200 px-3 py-1.5 rounded-lg flex items-center gap-1 transition-colors"
                     >
                       <ClipboardCheck className="w-3.5 h-3.5" />
-                      <span>Sincronizar Asistencias</span>
+                      <span>Sincronizar Asistencias y Préstamos</span>
                     </button>
                   )}
                 </div>
@@ -4058,6 +4093,11 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
                               }
                               className="w-20 border border-gray-300 rounded px-2 py-1 text-right text-red-600 font-semibold disabled:bg-gray-100"
                             />
+                            {row.loanDeduction > 0 && (
+                              <span className="text-[10px] text-amber-700 font-semibold block mt-0.5">
+                                Incluye {formatMXN(row.loanDeduction)} préstamo
+                              </span>
+                            )}
                           </td>
                           <td className="py-3 px-4 text-right font-extrabold text-gray-900">
                             {formatMXN(row.netPay)}
@@ -4489,6 +4529,554 @@ function PayrollModule({ payrolls, setPayrolls, employees, attendance, notify })
                 className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs font-bold"
               >
                 Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// MÓDULO 6B: PRÉSTAMOS, ADELANTOS Y DEDUCCIONES SEMANALES DE PERSONAL
+// ============================================================================
+function LoansModule({ loans, setLoans, employees, notify }) {
+  const [filterStatus, setFilterStatus] = useState('Activo');
+  const [showNewLoanModal, setShowNewLoanModal] = useState(false);
+  const [paymentModalLoan, setPaymentModalLoan] = useState(null);
+  const [directPaymentAmount, setDirectPaymentAmount] = useState(0);
+  const [deleteLoanTarget, setDeleteLoanTarget] = useState(null);
+
+  const activeEmployees = employees.filter((e) => e.status === 'Activo');
+
+  const [loanForm, setLoanForm] = useState({
+    employeeId: activeEmployees[0]?.id || '',
+    date: new Date().toISOString().slice(0, 10),
+    concept: 'Préstamo Personal',
+    totalAmount: 1500,
+    weeklyDeduction: 300
+  });
+
+  const openCreateLoan = () => {
+    setLoanForm({
+      employeeId: activeEmployees[0]?.id || '',
+      date: new Date().toISOString().slice(0, 10),
+      concept: 'Préstamo Personal',
+      totalAmount: 1500,
+      weeklyDeduction: 300
+    });
+    setShowNewLoanModal(true);
+  };
+
+  const handleSaveLoan = (e) => {
+    e.preventDefault();
+    if (!loanForm.employeeId || loanForm.totalAmount <= 0) return;
+
+    const emp = employees.find((item) => item.id === loanForm.employeeId);
+    const created = {
+      id: `PREST-${String(loans.length + 1).padStart(3, '0')}`,
+      employeeId: loanForm.employeeId,
+      date: loanForm.date,
+      concept: loanForm.concept.trim() || 'Préstamo Personal',
+      totalAmount: Number(loanForm.totalAmount),
+      weeklyDeduction: Number(loanForm.weeklyDeduction) || Number(loanForm.totalAmount),
+      paidAmount: 0,
+      status: 'Activo',
+      history: []
+    };
+
+    setLoans([created, ...loans]);
+    setShowNewLoanModal(false);
+    notify(
+      `Préstamo de ${formatMXN(created.totalAmount)} registrado para ${emp?.name || 'trabajador'}.`
+    );
+  };
+
+  const openDirectPayment = (loan) => {
+    const remaining = Math.max(0, loan.totalAmount - loan.paidAmount);
+    setPaymentModalLoan(loan);
+    setDirectPaymentAmount(Math.min(remaining, loan.weeklyDeduction));
+  };
+
+  const handleConfirmDirectPayment = (e) => {
+    e.preventDefault();
+    if (!paymentModalLoan || directPaymentAmount <= 0) return;
+
+    const remaining = Math.max(
+      0,
+      paymentModalLoan.totalAmount - paymentModalLoan.paidAmount
+    );
+    const applied = Math.min(remaining, Number(directPaymentAmount));
+    const nextPaid = paymentModalLoan.paidAmount + applied;
+    const isLiquidated = nextPaid >= paymentModalLoan.totalAmount;
+
+    setLoans(
+      loans.map((l) =>
+        l.id === paymentModalLoan.id
+          ? {
+              ...l,
+              paidAmount: nextPaid,
+              status: isLiquidated ? 'Liquidado' : 'Activo',
+              history: [
+                ...(l.history || []),
+                {
+                  date: new Date().toISOString().slice(0, 10),
+                  amount: applied,
+                  note: 'Abono directo en efectivo'
+                }
+              ]
+            }
+          : l
+      )
+    );
+    notify(
+      isLiquidated
+        ? '¡Préstamo liquidado por completo!'
+        : `Abono de ${formatMXN(applied)} registrado.`
+    );
+    setPaymentModalLoan(null);
+  };
+
+  const handleConfirmDeleteLoan = () => {
+    if (!deleteLoanTarget) return;
+    setLoans(loans.filter((l) => l.id !== deleteLoanTarget.id));
+    notify('Registro de préstamo eliminado.');
+    setDeleteLoanTarget(null);
+  };
+
+  const filteredLoans = loans.filter((l) =>
+    filterStatus === 'Todos' ? true : l.status === filterStatus
+  );
+
+  const totalLent = loans.reduce((s, l) => s + l.totalAmount, 0);
+  const totalRecovered = loans.reduce((s, l) => s + l.paidAmount, 0);
+  const totalPending = loans
+    .filter((l) => l.status === 'Activo')
+    .reduce((s, l) => s + Math.max(0, l.totalAmount - l.paidAmount), 0);
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-gray-900">
+            Préstamos, Adelantos y Deducciones — Leyenda Hats
+          </h1>
+          <p className="text-xs text-gray-500">
+            Los préstamos activos se descuentan automáticamente cada semana en el módulo de Nómina hasta quedar liquidados.
+          </p>
+        </div>
+
+        <button
+          onClick={openCreateLoan}
+          className="bg-[#B45309] hover:bg-[#92400E] text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Registrar Préstamo / Adelanto</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+          <span className="text-xs font-bold uppercase text-gray-400">
+            Saldo Pendiente por Descontar
+          </span>
+          <p className="text-2xl font-extrabold text-amber-700 mt-1">
+            {formatMXN(totalPending)}
+          </p>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+          <span className="text-xs font-bold uppercase text-gray-400">
+            Total Recuperado (Abonos / Nómina)
+          </span>
+          <p className="text-2xl font-extrabold text-emerald-700 mt-1">
+            {formatMXN(totalRecovered)}
+          </p>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+          <span className="text-xs font-bold uppercase text-gray-400">
+            Histórico Total Prestado
+          </span>
+          <p className="text-2xl font-extrabold text-gray-900 mt-1">
+            {formatMXN(totalLent)}
+          </p>
+        </div>
+      </div>
+
+      <div className="bg-white p-3 rounded-xl border border-gray-200 shadow-sm flex gap-2">
+        {['Activo', 'Liquidado', 'Todos'].map((st) => (
+          <button
+            key={st}
+            onClick={() => setFilterStatus(st)}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              filterStatus === st
+                ? 'bg-[#714B67] text-white'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+            }`}
+          >
+            {st === 'Activo'
+              ? `Activos (${loans.filter((l) => l.status === 'Activo').length})`
+              : st === 'Liquidado'
+              ? `Liquidados (${loans.filter((l) => l.status === 'Liquidado').length})`
+              : `Todos (${loans.length})`}
+          </button>
+        ))}
+      </div>
+
+      {filteredLoans.length === 0 ? (
+        <div className="bg-white rounded-xl border border-gray-200 p-10 text-center space-y-2">
+          <HandCoins className="w-10 h-10 text-amber-500 mx-auto opacity-70" />
+          <p className="text-sm font-bold text-gray-800">
+            No hay préstamos en esta vista
+          </p>
+          <p className="text-xs text-gray-500">
+            Cuando un trabajador solicite un adelanto o préstamo, regístralo aquí para descontarlo automáticamente cada semana.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filteredLoans.map((loan) => {
+            const emp = employees.find((e) => e.id === loan.employeeId);
+            const remaining = Math.max(0, loan.totalAmount - loan.paidAmount);
+            const pct =
+              loan.totalAmount > 0
+                ? Math.min(100, Math.round((loan.paidAmount / loan.totalAmount) * 100))
+                : 100;
+            const weeksLeft =
+              loan.weeklyDeduction > 0
+                ? Math.ceil(remaining / loan.weeklyDeduction)
+                : 0;
+
+            return (
+              <div
+                key={loan.id}
+                className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex flex-col justify-between space-y-4"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-bold text-amber-700">
+                        {loan.id} • {loan.date}
+                      </span>
+                      <h3 className="font-extrabold text-gray-900 text-base">
+                        {emp?.name || 'Trabajador'}
+                      </h3>
+                      <p className="text-xs text-gray-500">{loan.concept}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                          loan.status === 'Liquidado'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {loan.status}
+                      </span>
+                      <button
+                        onClick={() => setDeleteLoanTarget(loan)}
+                        title="Eliminar préstamo"
+                        className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-gray-100"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 space-y-1.5">
+                    <div className="flex justify-between text-xs font-semibold">
+                      <span className="text-gray-600">
+                        Pagado: {formatMXN(loan.paidAmount)} ({pct}%)
+                      </span>
+                      <span className="text-gray-900">
+                        Total: {formatMXN(loan.totalAmount)}
+                      </span>
+                    </div>
+                    <div className="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full transition-all ${
+                          loan.status === 'Liquidado'
+                            ? 'bg-emerald-500'
+                            : 'bg-amber-500'
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 mt-4 bg-gray-50 p-3 rounded-lg text-xs">
+                    <div>
+                      <span className="text-gray-500 block">Descuento Semanal:</span>
+                      <span className="font-bold text-red-600">
+                        {formatMXN(loan.weeklyDeduction)} / sem
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-gray-500 block">Saldo Restante:</span>
+                      <span className="font-extrabold text-gray-900 text-sm">
+                        {formatMXN(remaining)}
+                      </span>
+                      {loan.status === 'Activo' && weeksLeft > 0 && (
+                        <span className="text-[11px] text-gray-400 block">
+                          (~{weeksLeft} {weeksLeft === 1 ? 'semana' : 'semanas'})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {loan.history && loan.history.length > 0 && (
+                    <div className="mt-3 pt-2 border-t border-gray-100 space-y-1">
+                      <p className="text-[11px] font-bold uppercase text-gray-400">
+                        Últimos Abonos Descontados
+                      </p>
+                      {loan.history.slice(-3).map((h, i) => (
+                        <div
+                          key={i}
+                          className="flex justify-between text-xs text-gray-600"
+                        >
+                          <span>
+                            {h.date} — {h.note}
+                          </span>
+                          <span className="font-bold text-emerald-700">
+                            -{formatMXN(h.amount)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {loan.status === 'Activo' && (
+                  <div className="pt-2 border-t flex justify-end">
+                    <button
+                      onClick={() => openDirectPayment(loan)}
+                      className="text-xs font-bold bg-[#017E84] hover:bg-[#016368] text-white px-3.5 py-2 rounded-lg flex items-center gap-1.5"
+                    >
+                      <DollarSign className="w-3.5 h-3.5" />
+                      <span>Registrar Abono Extra</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {showNewLoanModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b pb-3 mb-4">
+              <h3 className="text-lg font-bold text-gray-900">
+                Nuevo Préstamo o Adelanto de Nómina
+              </h3>
+              <button
+                onClick={() => setShowNewLoanModal(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveLoan} className="space-y-4 text-sm">
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Trabajador *
+                </label>
+                <select
+                  required
+                  value={loanForm.employeeId}
+                  onChange={(e) =>
+                    setLoanForm({ ...loanForm, employeeId: e.target.value })
+                  }
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                >
+                  {activeEmployees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.name} ({emp.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Fecha de Entrega *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={loanForm.date}
+                    onChange={(e) =>
+                      setLoanForm({ ...loanForm, date: e.target.value })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Concepto / Motivo
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. Adelanto quincena"
+                    value={loanForm.concept}
+                    onChange={(e) =>
+                      setLoanForm({ ...loanForm, concept: e.target.value })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Monto Prestado ($ MXN) *
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    required
+                    value={loanForm.totalAmount}
+                    onChange={(e) =>
+                      setLoanForm({
+                        ...loanForm,
+                        totalAmount: Number(e.target.value)
+                      })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Descuento Semanal ($) *
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    required
+                    value={loanForm.weeklyDeduction}
+                    onChange={(e) =>
+                      setLoanForm({
+                        ...loanForm,
+                        weeklyDeduction: Number(e.target.value)
+                      })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold text-red-600"
+                  />
+                </div>
+              </div>
+
+              {loanForm.totalAmount > 0 && loanForm.weeklyDeduction > 0 && (
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900">
+                  Se descontarán{' '}
+                  <strong>{formatMXN(loanForm.weeklyDeduction)}</strong> por
+                  semana durante aproximadamente{' '}
+                  <strong>
+                    {Math.ceil(loanForm.totalAmount / loanForm.weeklyDeduction)}{' '}
+                    semanas
+                  </strong>{' '}
+                  en automático al generar la nómina.
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setShowNewLoanModal(false)}
+                  className="px-4 py-2 bg-gray-100 rounded-lg text-gray-700 font-medium"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-[#B45309] text-white rounded-lg font-semibold"
+                >
+                  Guardar Préstamo
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {paymentModalLoan && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 className="text-base font-bold text-gray-900 mb-1">
+              Registrar Abono Directo
+            </h3>
+            <p className="text-xs text-gray-500 mb-4">
+              Saldo actual pendiente:{' '}
+              <strong>
+                {formatMXN(
+                  paymentModalLoan.totalAmount - paymentModalLoan.paidAmount
+                )}
+              </strong>
+            </p>
+            <form onSubmit={handleConfirmDirectPayment} className="space-y-4 text-sm">
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Monto a Abonar ($ MXN)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max={paymentModalLoan.totalAmount - paymentModalLoan.paidAmount}
+                  step="0.01"
+                  required
+                  value={directPaymentAmount}
+                  onChange={(e) => setDirectPaymentAmount(Number(e.target.value))}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPaymentModalLoan(null)}
+                  className="px-3.5 py-2 bg-gray-100 rounded-lg text-xs font-semibold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-3.5 py-2 bg-[#017E84] text-white rounded-lg text-xs font-semibold"
+                >
+                  Aplicar Abono
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {deleteLoanTarget && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl">
+            <h3 className="text-base font-bold text-gray-900 mb-2">
+              ¿Eliminar registro de préstamo?
+            </h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Se borrará el préstamo {deleteLoanTarget.id} y su historial de abonos.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setDeleteLoanTarget(null)}
+                className="px-3.5 py-2 text-xs font-semibold bg-gray-100 rounded-lg"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleConfirmDeleteLoan}
+                className="px-3.5 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg"
+              >
+                Eliminar
               </button>
             </div>
           </div>
