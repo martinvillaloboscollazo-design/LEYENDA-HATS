@@ -361,6 +361,17 @@ const INITIAL_PAYROLLS = [];
 
 const INITIAL_LOANS = [];
 
+const INITIAL_CUSTOMERS = [
+  { id: 'CLI-01', name: 'Boutique El Estribo (Guadalajara)', contact: '33-1455-8890' },
+  { id: 'CLI-02', name: 'Talabartería Los Altos', contact: '477-231-9012' },
+  { id: 'CLI-03', name: 'Sombrerería La Tradición (Monterrey)', contact: '81-8340-1122' }
+];
+
+const INITIAL_SUPPLIERS = [
+  { id: 'PROV-01', name: 'Textiles y Fieltros del Bajío S.A.', contact: '476-743-1020' },
+  { id: 'PROV-02', name: 'Herrajes y Adornos León', contact: '477-711-4455' }
+];
+
 const formatMXN = (amount) =>
   new Intl.NumberFormat('es-MX', {
     style: 'currency',
@@ -368,6 +379,77 @@ const formatMXN = (amount) =>
   }).format(amount || 0);
 
 const IVA_RATE = 0.16;
+
+function LeyendaHatsLogo({ className = 'w-12 h-12', inverted = false }) {
+  const fill = inverted ? '#FFFFFF' : '#111827';
+  return (
+    <svg
+      viewBox="0 0 220 230"
+      className={className}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-label="Leyenda Hats Internacional"
+    >
+      {/* Silueta Jinete Charro / Vaquero a Caballo */}
+      <g fill={fill}>
+        {/* Sombrero del jinete */}
+        <ellipse cx="107" cy="24" rx="15" ry="3.2" transform="rotate(-8 107 24)" />
+        <path d="M99 23 C100 14, 113 14, 115 22 Z" />
+        {/* Cabeza y torso del jinete */}
+        <circle cx="106" cy="30" r="5" />
+        <path d="M93 37 C98 34, 114 34, 118 39 L123 55 L117 69 L94 69 L88 53 Z" />
+        {/* Brazo y riendas */}
+        <path d="M115 41 L126 54 L121 58 L112 47 Z" />
+        {/* Cabeza y cuello del caballo */}
+        <path d="M116 54 C124 46, 136 45, 142 52 L149 69 C150 73, 145 76, 141 73 L135 64 L132 82 L117 80 Z" />
+        {/* Orejas del caballo */}
+        <path d="M135 48 L137 40 L140 47 Z" />
+        <path d="M139 49 L143 41 L144 49 Z" />
+        {/* Cuerpo del caballo */}
+        <path d="M84 68 C96 63, 122 64, 134 74 C139 81, 137 95, 128 99 L88 99 C79 95, 78 75, 84 68 Z" />
+        {/* Pierna / Estribo del jinete */}
+        <path d="M99 66 L108 66 L111 93 L103 93 Z" />
+        <path d="M123 73 L131 89 L125 91 L118 76 Z" />
+        {/* Cola del caballo */}
+        <path d="M82 72 C71 81, 69 102, 76 119 C78 112, 80 105, 82 116 C85 104, 86 90, 86 78 Z" />
+        {/* Patas delanteras */}
+        <path d="M124 96 L128 122 L131 136 L125 136 L122 121 L118 97 Z" />
+        <path d="M114 97 L116 122 L118 136 L112 136 L110 121 L108 97 Z" />
+        {/* Patas traseras */}
+        <path d="M95 96 L94 121 L95 136 L89 136 L88 120 L89 96 Z" />
+        <path d="M86 95 L82 119 L80 135 L75 135 L77 118 L81 94 Z" />
+        {/* Sombra base */}
+        <ellipse cx="107" cy="138" rx="46" ry="2.6" />
+      </g>
+      {/* Tipografía LEYENDA */}
+      <text
+        x="110"
+        y="182"
+        textAnchor="middle"
+        fill={fill}
+        fontFamily="Impact, 'Arial Narrow', 'Oswald', sans-serif"
+        fontWeight="900"
+        fontSize="44"
+        letterSpacing="2.5"
+      >
+        LEYENDA
+      </text>
+      {/* Subtítulo HATS • INTERNACIONAL */}
+      <text
+        x="110"
+        y="206"
+        textAnchor="middle"
+        fill={fill}
+        fontFamily="'Arial Narrow', Arial, sans-serif"
+        fontWeight="800"
+        fontSize="14.5"
+        letterSpacing="2.2"
+      >
+        HATS • INTERNACIONAL
+      </text>
+    </svg>
+  );
+}
 
 export default function App() {
   const [activeApp, setActiveApp] = useState('apps');
@@ -418,6 +500,16 @@ export default function App() {
   const [loans, setLoans] = useState(() => {
     const saved = localStorage.getItem('sombreros_erp_loans_v1');
     return saved ? JSON.parse(saved) : INITIAL_LOANS;
+  });
+
+  const [customers, setCustomers] = useState(() => {
+    const saved = localStorage.getItem('sombreros_erp_customers_v1');
+    return saved ? JSON.parse(saved) : INITIAL_CUSTOMERS;
+  });
+
+  const [suppliers, setSuppliers] = useState(() => {
+    const saved = localStorage.getItem('sombreros_erp_suppliers_v1');
+    return saved ? JSON.parse(saved) : INITIAL_SUPPLIERS;
   });
 
   const [toast, setToast] = useState(null);
@@ -479,6 +571,8 @@ export default function App() {
           if (remoteData.jobPositions) setJobPositions(remoteData.jobPositions);
           if (remoteData.attendance) setAttendance(remoteData.attendance);
           if (remoteData.loans) setLoans(remoteData.loans);
+          if (remoteData.customers) setCustomers(remoteData.customers);
+          if (remoteData.suppliers) setSuppliers(remoteData.suppliers);
           hasLoadedInitialCloudRef.current = true;
           setCloudStatus('synced');
           setTimeout(() => {
@@ -495,6 +589,8 @@ export default function App() {
             jobPositions,
             attendance,
             loans,
+            customers,
+            suppliers,
             updatedAt: new Date().toISOString()
           })
             .then(() => setCloudStatus('synced'))
@@ -522,6 +618,8 @@ export default function App() {
     localStorage.setItem('sombreros_erp_positions_v1', JSON.stringify(jobPositions));
     localStorage.setItem('sombreros_erp_attendance_v1', JSON.stringify(attendance));
     localStorage.setItem('sombreros_erp_loans_v1', JSON.stringify(loans));
+    localStorage.setItem('sombreros_erp_customers_v1', JSON.stringify(customers));
+    localStorage.setItem('sombreros_erp_suppliers_v1', JSON.stringify(suppliers));
 
     if (!db || !cloudUser || !hasLoadedInitialCloudRef.current) return;
     if (isRemoteUpdateRef.current) return;
@@ -539,6 +637,8 @@ export default function App() {
         jobPositions,
         attendance,
         loans,
+        customers,
+        suppliers,
         updatedAt: new Date().toISOString()
       })
         .then(() => {
@@ -561,6 +661,8 @@ export default function App() {
     jobPositions,
     attendance,
     loans,
+    customers,
+    suppliers,
     cloudUser
   ]);
 
@@ -573,6 +675,8 @@ export default function App() {
     setJobPositions(INITIAL_JOB_POSITIONS);
     setAttendance(INITIAL_ATTENDANCE);
     setLoans(INITIAL_LOANS);
+    setCustomers(INITIAL_CUSTOMERS);
+    setSuppliers(INITIAL_SUPPLIERS);
     setShowResetConfirm(false);
     notify('Datos de demostración restablecidos en la nube y localmente.');
   };
@@ -588,7 +692,9 @@ export default function App() {
       payrolls,
       jobPositions,
       attendance,
-      loans
+      loans,
+      customers,
+      suppliers
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], {
       type: 'application/json'
@@ -618,6 +724,8 @@ export default function App() {
           if (parsed.jobPositions) setJobPositions(parsed.jobPositions);
           if (parsed.attendance) setAttendance(parsed.attendance);
           if (parsed.loans) setLoans(parsed.loans);
+          if (parsed.customers) setCustomers(parsed.customers);
+          if (parsed.suppliers) setSuppliers(parsed.suppliers);
           notify('Respaldo restaurado con éxito y sincronizado en vivo.');
         } else {
           notify('El archivo seleccionado no tiene un formato válido.', 'error');
@@ -771,14 +879,19 @@ export default function App() {
 
             <div
               onClick={() => setActiveApp('apps')}
-              className="flex items-center gap-2 cursor-pointer"
+              className="flex items-center gap-2.5 cursor-pointer"
             >
-              <span className="font-bold tracking-wider text-base sm:text-lg flex items-center gap-1.5">
-                <span className="bg-white text-[#714B67] px-2 py-0.5 rounded text-xs font-extrabold">
-                  ERP
+              <div className="bg-white rounded-lg p-0.5 shadow-sm flex items-center justify-center">
+                <LeyendaHatsLogo className="w-8 h-8" />
+              </div>
+              <div className="flex flex-col leading-none">
+                <span className="font-extrabold tracking-wider text-sm sm:text-base">
+                  LEYENDA HATS
                 </span>
-                LEYENDA HATS
-              </span>
+                <span className="text-[9px] tracking-[0.2em] text-white/80 font-semibold">
+                  INTERNACIONAL • ERP
+                </span>
+              </div>
             </div>
 
             {currentModuleObj && (
@@ -906,17 +1019,22 @@ export default function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
         {activeApp === 'apps' && (
           <div className="space-y-8">
-            <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-200/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-[#017E84] mb-1">
-                  ERP Fábrica & Comercializadora de Sombreros
-                </p>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
-                  LEYENDA HATS — Panel Central
-                </h1>
-                <p className="text-sm text-gray-500 mt-1">
-                  Selecciona un módulo para gestionar almacén, ventas, compras, personal, nómina y aguinaldos.
-                </p>
+            <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-200/80 flex flex-col md:flex-row md:items-center justify-between gap-5">
+              <div className="flex items-center gap-4 sm:gap-5">
+                <div className="shrink-0 bg-gray-50 border border-gray-200/80 rounded-2xl p-2 shadow-xs">
+                  <LeyendaHatsLogo className="w-16 h-16 sm:w-20 sm:h-20" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest text-[#017E84] mb-1">
+                    ERP Fábrica & Comercializadora de Sombreros
+                  </p>
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
+                    LEYENDA HATS — Panel Central
+                  </h1>
+                  <p className="text-sm text-gray-500 mt-1">
+                    Selecciona un módulo para gestionar almacén, ventas, compras, personal, préstamos, nómina y aguinaldos.
+                  </p>
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#714B67]/10 text-[#714B67] px-3 py-1.5 rounded-full">
@@ -1064,6 +1182,8 @@ export default function App() {
             setSales={setSales}
             inventory={inventory}
             setInventory={setInventory}
+            customers={customers}
+            setCustomers={setCustomers}
             notify={notify}
           />
         )}
@@ -1074,6 +1194,8 @@ export default function App() {
             setPurchases={setPurchases}
             inventory={inventory}
             setInventory={setInventory}
+            suppliers={suppliers}
+            setSuppliers={setSuppliers}
             notify={notify}
           />
         )}
@@ -1134,94 +1256,89 @@ export default function App() {
 }
 
 // ============================================================================
-// MÓDULO 1: INVENTARIO (SOMBREROS TERMINADOS E INSUMOS DE TALLER)
+// MÓDULO 1: INVENTARIO Y ALMACÉN DE SOMBREROS E INSUMOS
 // ============================================================================
 function InventoryModule({ inventory, setInventory, notify }) {
-  const [search, setSearch] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('Todos');
-  const [showModal, setShowModal] = useState(false);
+  const [showItemModal, setShowItemModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const [formData, setFormData] = useState({
+  const [form, setForm] = useState({
     sku: '',
     name: '',
     category: 'Sombrero Terminado',
     size: '58 (M)',
-    color: '',
+    color: 'Negro',
     cost: 0,
     price: 0,
     stock: 0,
-    minStock: 5
+    minStock: 10
   });
 
   const filteredItems = inventory.filter((item) => {
     const matchesSearch =
-      item.name.toLowerCase().includes(search.toLowerCase()) ||
-      item.sku.toLowerCase().includes(search.toLowerCase()) ||
-      item.color.toLowerCase().includes(search.toLowerCase());
+      item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.sku || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.color || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCat =
       categoryFilter === 'Todos' || item.category === categoryFilter;
     return matchesSearch && matchesCat;
   });
 
-  const openCreateModal = () => {
+  const openNewModal = () => {
     setEditingItem(null);
-    setFormData({
+    setForm({
       sku: `SOM-${String(inventory.length + 1).padStart(3, '0')}`,
       name: '',
       category: 'Sombrero Terminado',
       size: '58 (M)',
       color: 'Negro',
-      cost: 300,
-      price: 690,
+      cost: 350,
+      price: 780,
       stock: 10,
-      minStock: 5
+      minStock: 8
     });
-    setShowModal(true);
+    setShowItemModal(true);
   };
 
   const openEditModal = (item) => {
     setEditingItem(item);
-    setFormData({ ...item });
-    setShowModal(true);
+    setForm({ ...item });
+    setShowItemModal(true);
   };
 
-  const handleSave = (e) => {
+  const handleSaveItem = (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) return;
-
+    if (!form.name.trim()) return;
     if (editingItem) {
       setInventory(
         inventory.map((it) =>
-          it.id === editingItem.id ? { ...formData, id: editingItem.id } : it
+          it.id === editingItem.id ? { ...form, id: editingItem.id } : it
         )
       );
-      notify(`Producto "${formData.name}" actualizado.`);
+      notify(`Producto "${form.name}" actualizado.`);
     } else {
-      const newItem = {
-        ...formData,
-        id: `ITEM-${Date.now()}`
+      const created = {
+        ...form,
+        id: `PRD-${Date.now().toString().slice(-5)}`
       };
-      setInventory([newItem, ...inventory]);
-      notify(`"${formData.name}" agregado al inventario.`);
+      setInventory([created, ...inventory]);
+      notify(`"${form.name}" agregado al inventario.`);
     }
-    setShowModal(false);
+    setShowItemModal(false);
   };
 
   const adjustStock = (id, delta) => {
     setInventory(
-      inventory.map((item) => {
-        if (item.id === id) {
-          const nextStock = Math.max(0, item.stock + delta);
-          return { ...item, stock: nextStock };
-        }
-        return item;
-      })
+      inventory.map((it) =>
+        it.id === id ? { ...it, stock: Math.max(0, it.stock + delta) } : it
+      )
     );
   };
 
-  const confirmDelete = () => {
+  const handleConfirmDelete = () => {
     if (!deleteTarget) return;
     setInventory(inventory.filter((it) => it.id !== deleteTarget.id));
     notify(`"${deleteTarget.name}" eliminado del catálogo.`);
@@ -1233,42 +1350,42 @@ function InventoryModule({ inventory, setInventory, notify }) {
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
-            Inventario de Sombreros e Insumos
+            Inventario y Almacén — Leyenda Hats
           </h1>
           <p className="text-xs text-gray-500">
-            Control de tallas, colores, campanas de lana, tafiletes y existencias mínimas.
+            Control de sombreros terminados, campanas, tafiletes, toquillas y existencias mínimas.
           </p>
         </div>
 
         <button
-          onClick={openCreateModal}
-          className="bg-[#714B67] hover:bg-[#5c3c53] text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition-colors"
+          onClick={openNewModal}
+          className="bg-[#E06D6D] hover:bg-[#c95959] text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
         >
           <Plus className="w-4 h-4" />
-          <span>Nuevo Producto / Insumo</span>
+          <span>Nuevo Sombrero / Insumo</span>
         </button>
       </div>
 
-      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col md:flex-row gap-3 justify-between">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row gap-3 justify-between">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Buscar por modelo de sombrero, SKU o color..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#714B67]"
+            placeholder="Buscar por modelo, SKU o color..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm"
           />
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-1 md:pb-0">
+        <div className="flex flex-wrap gap-1.5">
           {['Todos', 'Sombrero Terminado', 'Materia Prima / Insumo'].map((cat) => (
             <button
               key={cat}
               onClick={() => setCategoryFilter(cat)}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                 categoryFilter === cat
-                  ? 'bg-[#017E84] text-white'
+                  ? 'bg-[#714B67] text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
               }`}
             >
@@ -1283,10 +1400,10 @@ function InventoryModule({ inventory, setInventory, notify }) {
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
-                <th className="py-3 px-4">SKU / Modelo</th>
+                <th className="py-3 px-4">Modelo / Insumo</th>
                 <th className="py-3 px-4">Categoría</th>
                 <th className="py-3 px-4">Talla / Color</th>
-                <th className="py-3 px-4 text-right">Costo Prod.</th>
+                <th className="py-3 px-4 text-right">Costo</th>
                 <th className="py-3 px-4 text-right">Precio Venta</th>
                 <th className="py-3 px-4 text-center">Existencia</th>
                 <th className="py-3 px-4 text-right">Acciones</th>
@@ -1296,70 +1413,73 @@ function InventoryModule({ inventory, setInventory, notify }) {
               {filteredItems.map((item) => {
                 const isLow = item.stock <= item.minStock;
                 return (
-                  <tr key={item.id} className="hover:bg-gray-50/80 transition-colors">
+                  <tr key={item.id} className="hover:bg-gray-50">
                     <td className="py-3 px-4">
                       <p className="font-bold text-gray-900">{item.name}</p>
-                      <p className="text-xs text-gray-400 font-mono">{item.sku}</p>
+                      <p className="text-[11px] text-gray-400">SKU: {item.sku}</p>
                     </td>
                     <td className="py-3 px-4">
                       <span
-                        className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
+                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
                           item.category === 'Sombrero Terminado'
-                            ? 'bg-purple-100 text-[#714B67]'
-                            : 'bg-amber-100 text-amber-800'
+                            ? 'bg-teal-100 text-teal-800'
+                            : 'bg-purple-100 text-purple-800'
                         }`}
                       >
                         {item.category}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-xs text-gray-600">
-                      <span className="font-semibold">{item.size}</span> • {item.color}
+                      {item.size} • {item.color}
                     </td>
-                    <td className="py-3 px-4 text-right font-medium text-gray-700">
+                    <td className="py-3 px-4 text-right text-gray-600">
                       {formatMXN(item.cost)}
                     </td>
                     <td className="py-3 px-4 text-right font-bold text-gray-900">
                       {item.price > 0 ? formatMXN(item.price) : '—'}
                     </td>
                     <td className="py-3 px-4">
-                      <div className="flex items-center justify-center gap-2">
+                      <div className="flex items-center justify-center gap-1.5">
                         <button
                           onClick={() => adjustStock(item.id, -1)}
-                          className="w-7 h-7 rounded bg-gray-100 hover:bg-gray-200 font-bold text-gray-700 flex items-center justify-center"
-                          title="Restar 1 unidad"
+                          className="w-6 h-6 rounded bg-gray-100 hover:bg-gray-200 font-bold text-gray-700"
                         >
                           -
                         </button>
                         <span
-                          className={`min-w-[3.2rem] text-center font-extrabold px-2 py-1 rounded-md text-xs ${
+                          className={`min-w-[3rem] text-center font-extrabold text-xs px-2 py-1 rounded-full ${
                             isLow
                               ? 'bg-red-100 text-red-700'
-                              : 'bg-emerald-100 text-emerald-800'
+                              : 'bg-emerald-100 text-emerald-700'
                           }`}
                         >
                           {item.stock} uds
                         </span>
                         <button
                           onClick={() => adjustStock(item.id, 1)}
-                          className="w-7 h-7 rounded bg-gray-100 hover:bg-gray-200 font-bold text-gray-700 flex items-center justify-center"
-                          title="Sumar 1 unidad"
+                          className="w-6 h-6 rounded bg-gray-100 hover:bg-gray-200 font-bold text-gray-700"
                         >
                           +
                         </button>
                       </div>
+                      {isLow && (
+                        <p className="text-[10px] text-red-600 font-semibold text-center mt-0.5 flex items-center justify-center gap-0.5">
+                          <AlertTriangle className="w-3 h-3" /> Mín: {item.minStock}
+                        </p>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
                           onClick={() => openEditModal(item)}
-                          className="p-2 text-gray-500 hover:text-[#017E84] rounded-lg hover:bg-gray-100"
+                          className="p-1.5 text-gray-500 hover:text-[#017E84] rounded hover:bg-gray-100"
                           title="Editar"
                         >
                           <Edit3 className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => setDeleteTarget(item)}
-                          className="p-2 text-gray-500 hover:text-red-600 rounded-lg hover:bg-gray-100"
+                          className="p-1.5 text-gray-500 hover:text-red-600 rounded hover:bg-gray-100"
                           title="Eliminar"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1374,45 +1494,44 @@ function InventoryModule({ inventory, setInventory, notify }) {
         </div>
       </div>
 
-      {showModal && (
+      {showItemModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b pb-3 mb-4">
               <h3 className="text-lg font-bold text-gray-900">
-                {editingItem ? 'Editar Producto' : 'Registrar Nuevo Producto / Insumo'}
+                {editingItem ? 'Editar Producto' : 'Nuevo Producto en Inventario'}
               </h3>
               <button
-                onClick={() => setShowModal(false)}
+                onClick={() => setShowItemModal(false)}
                 className="text-gray-400 hover:text-gray-600"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="space-y-4 text-sm">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Código SKU
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.sku}
-                    onChange={(e) =>
-                      setFormData({ ...formData, sku: e.target.value })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                </div>
+            <form onSubmit={handleSaveItem} className="space-y-3 text-sm">
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Nombre del Sombrero o Insumo *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
                     Categoría
                   </label>
                   <select
-                    value={formData.category}
+                    value={form.category}
                     onChange={(e) =>
-                      setFormData({ ...formData, category: e.target.value })
+                      setForm({ ...form, category: e.target.value })
                     }
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   >
@@ -1422,22 +1541,17 @@ function InventoryModule({ inventory, setInventory, notify }) {
                     </option>
                   </select>
                 </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Nombre del Modelo o Insumo
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ej. Sombrero Vaquero Bangora Copa Alta"
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                />
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Código SKU
+                  </label>
+                  <input
+                    type="text"
+                    value={form.sku}
+                    onChange={(e) => setForm({ ...form, sku: e.target.value })}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1447,88 +1561,82 @@ function InventoryModule({ inventory, setInventory, notify }) {
                   </label>
                   <input
                     type="text"
-                    placeholder="Ej. 58 (M) o Única"
-                    value={formData.size}
+                    value={form.size}
+                    onChange={(e) => setForm({ ...form, size: e.target.value })}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Color
+                  </label>
+                  <input
+                    type="text"
+                    value={form.color}
+                    onChange={(e) => setForm({ ...form, color: e.target.value })}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Costo Fabricación ($)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={form.cost}
                     onChange={(e) =>
-                      setFormData({ ...formData, size: e.target.value })
+                      setForm({ ...form, cost: Number(e.target.value) })
                     }
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   />
                 </div>
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Color / Acabado
+                    Precio Venta ($)
                   </label>
                   <input
-                    type="text"
-                    placeholder="Ej. Negro, Hueso, Camel"
-                    value={formData.color}
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={form.price}
                     onChange={(e) =>
-                      setFormData({ ...formData, color: e.target.value })
+                      setForm({ ...form, price: Number(e.target.value) })
                     }
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Costo ($ MXN)
+                    Existencia Actual
                   </label>
                   <input
                     type="number"
                     min="0"
-                    step="0.01"
-                    value={formData.cost}
+                    value={form.stock}
                     onChange={(e) =>
-                      setFormData({ ...formData, cost: Number(e.target.value) })
+                      setForm({ ...form, stock: Number(e.target.value) })
                     }
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   />
                 </div>
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Precio Venta
+                    Stock Mínimo Alerta
                   </label>
                   <input
                     type="number"
                     min="0"
-                    step="0.01"
-                    value={formData.price}
+                    value={form.minStock}
                     onChange={(e) =>
-                      setFormData({ ...formData, price: Number(e.target.value) })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Stock Actual
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={formData.stock}
-                    onChange={(e) =>
-                      setFormData({ ...formData, stock: Number(e.target.value) })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Stock Mínimo
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={formData.minStock}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        minStock: Number(e.target.value)
-                      })
+                      setForm({ ...form, minStock: Number(e.target.value) })
                     }
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   />
@@ -1538,16 +1646,16 @@ function InventoryModule({ inventory, setInventory, notify }) {
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg font-medium"
+                  onClick={() => setShowItemModal(false)}
+                  className="px-4 py-2 bg-gray-100 rounded-lg text-gray-700 font-medium"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#714B67] hover:bg-[#5c3c53] text-white rounded-lg font-semibold"
+                  className="px-4 py-2 bg-[#E06D6D] text-white rounded-lg font-semibold"
                 >
-                  Guardar en Inventario
+                  Guardar
                 </button>
               </div>
             </form>
@@ -1559,21 +1667,21 @@ function InventoryModule({ inventory, setInventory, notify }) {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl">
             <h3 className="font-bold text-gray-900 mb-2">
-              ¿Eliminar {deleteTarget.name}?
+              ¿Eliminar "{deleteTarget.name}"?
             </h3>
             <p className="text-sm text-gray-600 mb-4">
-              Esta acción quitará el artículo del catálogo de inventario.
+              Se quitará este artículo del inventario.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setDeleteTarget(null)}
-                className="px-3 py-1.5 text-sm bg-gray-100 rounded-lg"
+                className="px-3.5 py-2 text-xs font-semibold bg-gray-100 rounded-lg"
               >
                 Cancelar
               </button>
               <button
-                onClick={confirmDelete}
-                className="px-3 py-1.5 text-sm bg-red-600 text-white rounded-lg font-semibold"
+                onClick={handleConfirmDelete}
+                className="px-3.5 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg"
               >
                 Eliminar
               </button>
@@ -1586,11 +1694,20 @@ function InventoryModule({ inventory, setInventory, notify }) {
 }
 
 // ============================================================================
-// MÓDULO 2: VENTAS (COTIZACIONES, PEDIDOS Y DESCUENTO AUTOMÁTICO DE STOCK)
+// MÓDULO 2: VENTAS (COTIZACIONES, PEDIDOS Y DIRECTORIO DE CLIENTES)
 // ============================================================================
-function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
+function SalesModule({
+  sales,
+  setSales,
+  inventory,
+  setInventory,
+  customers,
+  setCustomers,
+  notify
+}) {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showNewModal, setShowNewModal] = useState(false);
+  const [viewSection, setViewSection] = useState('pedidos');
 
   const sellableHats = inventory.filter(
     (it) => it.category === 'Sombrero Terminado' || it.price > 0
@@ -1599,39 +1716,68 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
   const [newCustomer, setNewCustomer] = useState('');
   const [newContact, setNewContact] = useState('');
   const [newNotes, setNewNotes] = useState('');
-  const [newItems, setNewItems] = useState([
-    { productId: sellableHats[0]?.id || '', qty: 6, unitPrice: sellableHats[0]?.price || 0 }
-  ]);
+  const [newItems, setNewItems] = useState([]);
 
   const handleOpenNewOrder = () => {
     const first = sellableHats[0];
     setNewCustomer('');
     setNewContact('');
     setNewNotes('');
-    setNewItems(
-      first ? [{ productId: first.id, qty: 6, unitPrice: first.price }] : []
-    );
+    setNewItems([
+      {
+        productId: first ? first.id : 'CUSTOM',
+        customName: first ? first.name : '',
+        qty: 6,
+        unitPrice: first ? first.price : 750
+      }
+    ]);
     setShowNewModal(true);
+  };
+
+  const handleSelectSavedCustomer = (custName) => {
+    setNewCustomer(custName);
+    const found = (customers || []).find(
+      (c) => c.name.toLowerCase() === custName.trim().toLowerCase()
+    );
+    if (found && found.contact) {
+      setNewContact(found.contact);
+    }
   };
 
   const addLineItem = () => {
     const first = sellableHats[0];
-    if (!first) return;
     setNewItems([
       ...newItems,
-      { productId: first.id, qty: 1, unitPrice: first.price }
+      {
+        productId: first ? first.id : 'CUSTOM',
+        customName: first ? first.name : '',
+        qty: 1,
+        unitPrice: first ? first.price : 750
+      }
     ]);
   };
 
   const updateLineItem = (idx, field, value) => {
     const updated = [...newItems];
     if (field === 'productId') {
-      const prod = inventory.find((p) => p.id === value);
-      updated[idx] = {
-        ...updated[idx],
-        productId: value,
-        unitPrice: prod ? prod.price : 0
-      };
+      if (value === 'CUSTOM') {
+        updated[idx] = {
+          ...updated[idx],
+          productId: 'CUSTOM',
+          customName: '',
+          unitPrice: updated[idx].unitPrice || 750
+        };
+      } else {
+        const prod = inventory.find((p) => p.id === value);
+        updated[idx] = {
+          ...updated[idx],
+          productId: value,
+          customName: prod ? prod.name : '',
+          unitPrice: prod ? prod.price : 0
+        };
+      }
+    } else if (field === 'customName') {
+      updated[idx] = { ...updated[idx], customName: value };
     } else {
       updated[idx] = { ...updated[idx], [field]: Number(value) };
     }
@@ -1645,31 +1791,73 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
 
   const handleCreateOrder = (e) => {
     e.preventDefault();
-    if (!newCustomer.trim() || newItems.length === 0) return;
+    const cleanCustomer = newCustomer.trim();
+    if (!cleanCustomer || newItems.length === 0) return;
+
+    const validItems = newItems
+      .filter((it) => (it.productId !== 'CUSTOM' || (it.customName || '').trim()) && it.qty > 0)
+      .map((it) => {
+        const prod = inventory.find((p) => p.id === it.productId);
+        return {
+          productId: it.productId,
+          productName: prod ? prod.name : it.customName.trim(),
+          qty: Number(it.qty),
+          unitPrice: Number(it.unitPrice)
+        };
+      });
+
+    if (validItems.length === 0) {
+      notify('Agrega al menos un modelo o producto válido con cantidad.', 'error');
+      return;
+    }
+
+    // Dar de alta o actualizar cliente automáticamente en el directorio
+    if (setCustomers) {
+      const existingIdx = (customers || []).findIndex(
+        (c) => c.name.toLowerCase() === cleanCustomer.toLowerCase()
+      );
+      if (existingIdx >= 0) {
+        if (newContact.trim()) {
+          const copy = [...customers];
+          copy[existingIdx] = { ...copy[existingIdx], contact: newContact.trim() };
+          setCustomers(copy);
+        }
+      } else {
+        setCustomers([
+          {
+            id: `CLI-${String((customers || []).length + 1).padStart(2, '0')}`,
+            name: cleanCustomer,
+            contact: newContact.trim()
+          },
+          ...(customers || [])
+        ]);
+      }
+    }
 
     const orderId = `SO-2026-${String(sales.length + 1).padStart(3, '0')}`;
     const created = {
       id: orderId,
-      customer: newCustomer,
-      contact: newContact,
+      customer: cleanCustomer,
+      contact: newContact.trim(),
       date: new Date().toISOString().slice(0, 10),
       status: 'Cotización',
       notes: newNotes,
-      items: newItems
+      items: validItems
     };
     setSales([created, ...sales]);
     setShowNewModal(false);
     setSelectedOrder(created);
-    notify(`Cotización ${orderId} creada para ${newCustomer}.`);
+    notify(`Cotización ${orderId} creada y cliente "${cleanCustomer}" guardado.`);
   };
 
   const advanceOrderStatus = (order) => {
     if (order.status === 'Cotización') {
       for (const line of order.items) {
+        if (line.productId === 'CUSTOM') continue;
         const prod = inventory.find((p) => p.id === line.productId);
-        if (!prod || prod.stock < line.qty) {
+        if (prod && prod.stock < line.qty) {
           notify(
-            `Stock insuficiente de "${prod?.name || 'producto'}". Disponibles: ${prod?.stock || 0} uds.`,
+            `Stock insuficiente de "${prod.name}". Disponibles: ${prod.stock} uds.`,
             'error'
           );
           return;
@@ -1697,80 +1885,92 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
     }
   };
 
+  const draftSubtotal = newItems.reduce(
+    (s, it) => s + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0),
+    0
+  );
+
   return (
     <div className="space-y-5">
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
-            Ventas y Pedidos de Sombreros
+            Ventas, Pedidos y Clientes — Leyenda Hats
           </h1>
           <p className="text-xs text-gray-500">
-            Flujo comercial: Cotización → Pedido Confirmado (descuenta almacén) → Entregado / Pagado.
+            Al registrar una venta se guarda automáticamente el cliente para futuras operaciones.
           </p>
         </div>
 
-        <button
-          onClick={handleOpenNewOrder}
-          className="bg-[#017E84] hover:bg-[#016368] text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nueva Cotización / Pedido</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex bg-gray-100 p-1 rounded-lg border border-gray-200">
+            <button
+              onClick={() => setViewSection('pedidos')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
+                viewSection === 'pedidos'
+                  ? 'bg-[#017E84] text-white'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Pedidos ({sales.length})
+            </button>
+            <button
+              onClick={() => setViewSection('clientes')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
+                viewSection === 'clientes'
+                  ? 'bg-[#714B67] text-white'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Clientes Guardados ({(customers || []).length})
+            </button>
+          </div>
+
+          <button
+            onClick={handleOpenNewOrder}
+            className="bg-[#017E84] hover:bg-[#016368] text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nueva Cotización / Pedido</span>
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      {viewSection === 'clientes' && (
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
-                  <th className="py-3 px-4">Folio</th>
                   <th className="py-3 px-4">Cliente / Boutique</th>
-                  <th className="py-3 px-4">Fecha</th>
-                  <th className="py-3 px-4 text-right">Total c/IVA</th>
-                  <th className="py-3 px-4 text-center">Estado</th>
+                  <th className="py-3 px-4">Teléfono / Contacto</th>
+                  <th className="py-3 px-4 text-center">Pedidos Registrados</th>
+                  <th className="py-3 px-4 text-right">Acción</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {sales.map((order) => {
-                  const subtotal = order.items.reduce(
-                    (s, it) => s + it.qty * it.unitPrice,
-                    0
-                  );
-                  const total = subtotal * (1 + IVA_RATE);
-                  const isSelected = selectedOrder?.id === order.id;
+                {(customers || []).map((c) => {
+                  const ordersCount = sales.filter(
+                    (s) => s.customer.toLowerCase() === c.name.toLowerCase()
+                  ).length;
                   return (
-                    <tr
-                      key={order.id}
-                      onClick={() => setSelectedOrder(order)}
-                      className={`cursor-pointer transition-colors ${
-                        isSelected ? 'bg-[#017E84]/10' : 'hover:bg-gray-50'
-                      }`}
-                    >
-                      <td className="py-3 px-4 font-bold text-[#714B67]">
-                        {order.id}
+                    <tr key={c.id} className="hover:bg-gray-50">
+                      <td className="py-3 px-4 font-bold text-gray-900">{c.name}</td>
+                      <td className="py-3 px-4 text-gray-600">{c.contact || 'Sin teléfono'}</td>
+                      <td className="py-3 px-4 text-center font-semibold text-[#017E84]">
+                        {ordersCount}
                       </td>
-                      <td className="py-3 px-4 font-medium text-gray-900">
-                        {order.customer}
-                      </td>
-                      <td className="py-3 px-4 text-xs text-gray-500">
-                        {order.date}
-                      </td>
-                      <td className="py-3 px-4 text-right font-bold text-gray-900">
-                        {formatMXN(total)}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <span
-                          className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                            order.status === 'Entregado / Pagado'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : order.status === 'Confirmado'
-                              ? 'bg-teal-100 text-teal-800'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          onClick={() => {
+                            handleOpenNewOrder();
+                            setNewCustomer(c.name);
+                            setNewContact(c.contact || '');
+                          }}
+                          className="text-xs font-bold bg-[#017E84]/10 text-[#017E84] hover:bg-[#017E84] hover:text-white px-3 py-1.5 rounded-lg transition-colors"
                         >
-                          {order.status}
-                        </span>
+                          + Vender a este Cliente
+                        </button>
                       </td>
                     </tr>
                   );
@@ -1779,125 +1979,191 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
             </table>
           </div>
         </div>
+      )}
 
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-          {!selectedOrder ? (
-            <div className="text-center py-12 text-gray-400">
-              <FileText className="w-10 h-10 mx-auto mb-2 opacity-50" />
-              <p className="text-sm font-medium">
-                Selecciona un pedido de la lista para ver su desglose, confirmar venta o imprimir nota.
-              </p>
+      {viewSection === 'pedidos' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div className="lg:col-span-2 bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
+                    <th className="py-3 px-4">Folio</th>
+                    <th className="py-3 px-4">Cliente / Boutique</th>
+                    <th className="py-3 px-4">Fecha</th>
+                    <th className="py-3 px-4 text-right">Total c/IVA</th>
+                    <th className="py-3 px-4 text-center">Estado</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {sales.map((order) => {
+                    const subtotal = order.items.reduce(
+                      (s, it) => s + it.qty * it.unitPrice,
+                      0
+                    );
+                    const total = subtotal * (1 + IVA_RATE);
+                    const isSelected = selectedOrder?.id === order.id;
+                    return (
+                      <tr
+                        key={order.id}
+                        onClick={() => setSelectedOrder(order)}
+                        className={`cursor-pointer transition-colors ${
+                          isSelected ? 'bg-[#017E84]/10' : 'hover:bg-gray-50'
+                        }`}
+                      >
+                        <td className="py-3 px-4 font-bold text-[#714B67]">
+                          {order.id}
+                        </td>
+                        <td className="py-3 px-4 font-medium text-gray-900">
+                          {order.customer}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-gray-500">
+                          {order.date}
+                        </td>
+                        <td className="py-3 px-4 text-right font-bold text-gray-900">
+                          {formatMXN(total)}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <span
+                            className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
+                              order.status === 'Entregado / Pagado'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : order.status === 'Confirmado'
+                                ? 'bg-teal-100 text-teal-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {order.status}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-start justify-between border-b pb-3">
-                <div>
-                  <span className="text-xs font-bold text-[#017E84]">
-                    {selectedOrder.id}
-                  </span>
-                  <h3 className="text-lg font-extrabold text-gray-900">
-                    {selectedOrder.customer}
-                  </h3>
-                  <p className="text-xs text-gray-500">
-                    Tel: {selectedOrder.contact || 'N/A'} • Fecha: {selectedOrder.date}
-                  </p>
-                </div>
-                <button
-                  onClick={() => window.print()}
-                  title="Imprimir Nota de Venta"
-                  className="p-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700"
-                >
-                  <Printer className="w-4 h-4" />
-                </button>
-              </div>
+          </div>
 
-              <div className="space-y-2">
-                <p className="text-xs font-bold uppercase text-gray-400">
-                  Sombreros en el Pedido
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+            {!selectedOrder ? (
+              <div className="text-center py-12 text-gray-400">
+                <FileText className="w-10 h-10 mx-auto mb-2 opacity-50" />
+                <p className="text-sm font-medium">
+                  Selecciona un pedido de la lista para ver su desglose, confirmar venta o imprimir nota.
                 </p>
-                {selectedOrder.items.map((line, i) => {
-                  const prod = inventory.find((p) => p.id === line.productId);
-                  return (
-                    <div
-                      key={i}
-                      className="flex items-center justify-between text-sm bg-gray-50 p-2.5 rounded-lg"
-                    >
-                      <div>
-                        <p className="font-semibold text-gray-800">
-                          {prod?.name || 'Artículo'}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          {line.qty} uds × {formatMXN(line.unitPrice)}
-                        </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-start justify-between border-b pb-3">
+                  <div>
+                    <span className="text-xs font-bold text-[#017E84]">
+                      {selectedOrder.id}
+                    </span>
+                    <h3 className="text-lg font-extrabold text-gray-900">
+                      {selectedOrder.customer}
+                    </h3>
+                    <p className="text-xs text-gray-500">
+                      Tel: {selectedOrder.contact || 'N/A'} • Fecha: {selectedOrder.date}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => window.print()}
+                    title="Imprimir Nota de Venta"
+                    className="p-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700"
+                  >
+                    <Printer className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-xs font-bold uppercase text-gray-400">
+                    Sombreros / Artículos en el Pedido
+                  </p>
+                  {selectedOrder.items.map((line, i) => {
+                    const prod = inventory.find((p) => p.id === line.productId);
+                    const displayName = prod?.name || line.productName || 'Artículo';
+                    return (
+                      <div
+                        key={i}
+                        className="flex items-center justify-between text-sm bg-gray-50 p-2.5 rounded-lg"
+                      >
+                        <div>
+                          <p className="font-semibold text-gray-800">
+                            {displayName}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {line.qty} uds × {formatMXN(line.unitPrice)}
+                          </p>
+                        </div>
+                        <span className="font-bold text-gray-900">
+                          {formatMXN(line.qty * line.unitPrice)}
+                        </span>
                       </div>
-                      <span className="font-bold text-gray-900">
-                        {formatMXN(line.qty * line.unitPrice)}
-                      </span>
+                    );
+                  })}
+                </div>
+
+                {selectedOrder.notes && (
+                  <p className="text-xs bg-amber-50 text-amber-900 p-2.5 rounded-lg border border-amber-200">
+                    <strong>Notas:</strong> {selectedOrder.notes}
+                  </p>
+                )}
+
+                {(() => {
+                  const sub = selectedOrder.items.reduce(
+                    (s, it) => s + it.qty * it.unitPrice,
+                    0
+                  );
+                  const iva = sub * IVA_RATE;
+                  const tot = sub + iva;
+                  return (
+                    <div className="border-t pt-3 space-y-1 text-sm">
+                      <div className="flex justify-between text-gray-600">
+                        <span>Subtotal:</span>
+                        <span>{formatMXN(sub)}</span>
+                      </div>
+                      <div className="flex justify-between text-gray-600">
+                        <span>IVA (16%):</span>
+                        <span>{formatMXN(iva)}</span>
+                      </div>
+                      <div className="flex justify-between text-base font-extrabold text-gray-900 pt-1">
+                        <span>Total Neto:</span>
+                        <span>{formatMXN(tot)}</span>
+                      </div>
                     </div>
                   );
-                })}
+                })()}
+
+                <div className="pt-2">
+                  {selectedOrder.status === 'Cotización' && (
+                    <button
+                      onClick={() => advanceOrderStatus(selectedOrder)}
+                      className="w-full py-2.5 bg-[#714B67] hover:bg-[#5c3c53] text-white font-bold rounded-lg text-sm flex items-center justify-center gap-2 shadow"
+                    >
+                      <span>Confirmar Pedido y Descontar Stock</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  )}
+                  {selectedOrder.status === 'Confirmado' && (
+                    <button
+                      onClick={() => advanceOrderStatus(selectedOrder)}
+                      className="w-full py-2.5 bg-[#017E84] hover:bg-[#016368] text-white font-bold rounded-lg text-sm flex items-center justify-center gap-2 shadow"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Registrar Entrega y Pago Completo</span>
+                    </button>
+                  )}
+                  {selectedOrder.status === 'Entregado / Pagado' && (
+                    <div className="text-center py-2 bg-emerald-50 text-emerald-700 font-bold text-xs rounded-lg border border-emerald-200">
+                      ✓ Operación Cerrada y Pagada
+                    </div>
+                  )}
+                </div>
               </div>
-
-              {selectedOrder.notes && (
-                <p className="text-xs bg-amber-50 text-amber-900 p-2.5 rounded-lg border border-amber-200">
-                  <strong>Notas:</strong> {selectedOrder.notes}
-                </p>
-              )}
-
-              {(() => {
-                const sub = selectedOrder.items.reduce(
-                  (s, it) => s + it.qty * it.unitPrice,
-                  0
-                );
-                const iva = sub * IVA_RATE;
-                const tot = sub + iva;
-                return (
-                  <div className="border-t pt-3 space-y-1 text-sm">
-                    <div className="flex justify-between text-gray-600">
-                      <span>Subtotal:</span>
-                      <span>{formatMXN(sub)}</span>
-                    </div>
-                    <div className="flex justify-between text-gray-600">
-                      <span>IVA (16%):</span>
-                      <span>{formatMXN(iva)}</span>
-                    </div>
-                    <div className="flex justify-between text-base font-extrabold text-gray-900 pt-1">
-                      <span>Total Neto:</span>
-                      <span>{formatMXN(tot)}</span>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <div className="pt-2">
-                {selectedOrder.status === 'Cotización' && (
-                  <button
-                    onClick={() => advanceOrderStatus(selectedOrder)}
-                    className="w-full py-2.5 bg-[#714B67] hover:bg-[#5c3c53] text-white font-bold rounded-lg text-sm flex items-center justify-center gap-2 shadow"
-                  >
-                    <span>Confirmar Pedido y Descontar Stock</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                )}
-                {selectedOrder.status === 'Confirmado' && (
-                  <button
-                    onClick={() => advanceOrderStatus(selectedOrder)}
-                    className="w-full py-2.5 bg-[#017E84] hover:bg-[#016368] text-white font-bold rounded-lg text-sm flex items-center justify-center gap-2 shadow"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Registrar Entrega y Pago Completo</span>
-                  </button>
-                )}
-                {selectedOrder.status === 'Entregado / Pagado' && (
-                  <div className="text-center py-2 bg-emerald-50 text-emerald-700 font-bold text-xs rounded-lg border border-emerald-200">
-                    ✓ Operación Cerrada y Pagada
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {showNewModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
@@ -1918,16 +2184,22 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Cliente o Sombrerería *
+                    Cliente (Escribe nuevo o elige guardado) *
                   </label>
                   <input
                     type="text"
                     required
+                    list="saved-customers-list"
                     placeholder="Ej. Sombreros del Norte S.A."
                     value={newCustomer}
-                    onChange={(e) => setNewCustomer(e.target.value)}
+                    onChange={(e) => handleSelectSavedCustomer(e.target.value)}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   />
+                  <datalist id="saved-customers-list">
+                    {(customers || []).map((c) => (
+                      <option key={c.id} value={c.name} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
@@ -1946,7 +2218,7 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="font-semibold text-gray-700">
-                    Modelos Solicitados
+                    Modelos / Artículos Solicitados
                   </label>
                   <button
                     type="button"
@@ -1961,51 +2233,77 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
                   {newItems.map((line, idx) => (
                     <div
                       key={idx}
-                      className="grid grid-cols-12 gap-2 items-center bg-gray-50 p-2 rounded-lg"
+                      className="bg-gray-50 p-2.5 rounded-lg border border-gray-200/80 space-y-2"
                     >
-                      <select
-                        value={line.productId}
-                        onChange={(e) =>
-                          updateLineItem(idx, 'productId', e.target.value)
-                        }
-                        className="col-span-6 border border-gray-300 rounded-md px-2 py-1.5 text-xs"
-                      >
-                        {sellableHats.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name} (Disp: {p.stock})
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        type="number"
-                        min="1"
-                        value={line.qty}
-                        onChange={(e) =>
-                          updateLineItem(idx, 'qty', e.target.value)
-                        }
-                        className="col-span-2 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-center"
-                        placeholder="Cant."
-                      />
-                      <input
-                        type="number"
-                        min="0"
-                        value={line.unitPrice}
-                        onChange={(e) =>
-                          updateLineItem(idx, 'unitPrice', e.target.value)
-                        }
-                        className="col-span-3 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-right"
-                        placeholder="Precio"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeLineItem(idx)}
-                        className="col-span-1 text-red-500 hover:text-red-700 flex justify-center"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="grid grid-cols-12 gap-2 items-center">
+                        <select
+                          value={line.productId}
+                          onChange={(e) =>
+                            updateLineItem(idx, 'productId', e.target.value)
+                          }
+                          className="col-span-6 border border-gray-300 rounded-md px-2 py-1.5 text-xs bg-white"
+                        >
+                          {sellableHats.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name} (Disp: {p.stock})
+                            </option>
+                          ))}
+                          <option value="CUSTOM">+ Escribir modelo / artículo libre...</option>
+                        </select>
+                        <input
+                          type="number"
+                          min="1"
+                          value={line.qty}
+                          onChange={(e) =>
+                            updateLineItem(idx, 'qty', e.target.value)
+                          }
+                          className="col-span-2 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-center bg-white"
+                          placeholder="Cant."
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={line.unitPrice}
+                          onChange={(e) =>
+                            updateLineItem(idx, 'unitPrice', e.target.value)
+                          }
+                          className="col-span-3 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-right bg-white"
+                          placeholder="Precio $"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeLineItem(idx)}
+                          className="col-span-1 text-red-500 hover:text-red-700 flex justify-center"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {line.productId === 'CUSTOM' && (
+                        <input
+                          type="text"
+                          required
+                          placeholder="Escribe el nombre del modelo o artículo..."
+                          value={line.customName || ''}
+                          onChange={(e) =>
+                            updateLineItem(idx, 'customName', e.target.value)
+                          }
+                          className="w-full border border-gray-300 rounded-md px-2.5 py-1.5 text-xs bg-white"
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
+              </div>
+
+              <div className="bg-teal-50/70 border border-teal-200 rounded-lg p-3 flex items-center justify-between text-xs">
+                <span className="font-semibold text-teal-900">
+                  Total estimado del pedido (c/IVA):
+                </span>
+                <span className="text-base font-extrabold text-[#017E84]">
+                  {formatMXN(draftSubtotal * (1 + IVA_RATE))}
+                </span>
               </div>
 
               <div>
@@ -2045,41 +2343,90 @@ function SalesModule({ sales, setSales, inventory, setInventory, notify }) {
 }
 
 // ============================================================================
-// MÓDULO 3: COMPRAS (PROVEEDORES DE INSUMOS Y ENTRADA AUTOMÁTICA AL ALMACÉN)
+// MÓDULO 3: COMPRAS (PROVEEDORES DE INSUMOS, MATERIALES NUEVOS Y ENTRADA AL ALMACÉN)
 // ============================================================================
 function PurchasesModule({
   purchases,
   setPurchases,
   inventory,
   setInventory,
+  suppliers,
+  setSuppliers,
   notify
 }) {
   const [showModal, setShowModal] = useState(false);
+  const [viewSection, setViewSection] = useState('ordenes');
   const [supplier, setSupplier] = useState('');
-  const [poItems, setPoItems] = useState([
-    { productId: inventory[0]?.id || '', qty: 20, unitCost: inventory[0]?.cost || 0 }
-  ]);
+  const [supplierContact, setSupplierContact] = useState('');
+  const [poItems, setPoItems] = useState([]);
 
-  const handleOpenPO = () => {
+  const handleOpenPO = (presetSupplierName = '', presetContact = '') => {
     const first = inventory[0];
-    setSupplier('');
-    setPoItems(
-      first ? [{ productId: first.id, qty: 20, unitCost: first.cost }] : []
-    );
+    setSupplier(presetSupplierName);
+    setSupplierContact(presetContact);
+    setPoItems([
+      {
+        productId: first ? first.id : 'NEW_ITEM',
+        customName: first ? first.name : '',
+        category: first ? first.category : 'Materia Prima / Insumo',
+        qty: 20,
+        unitCost: first ? first.cost : 150
+      }
+    ]);
     setShowModal(true);
+  };
+
+  const handleSelectSavedSupplier = (supName) => {
+    setSupplier(supName);
+    const found = (suppliers || []).find(
+      (s) => s.name.toLowerCase() === supName.trim().toLowerCase()
+    );
+    if (found && found.contact) {
+      setSupplierContact(found.contact);
+    }
   };
 
   const addPoLine = () => {
     const first = inventory[0];
-    if (!first) return;
-    setPoItems([...poItems, { productId: first.id, qty: 10, unitCost: first.cost }]);
+    setPoItems([
+      ...poItems,
+      {
+        productId: first ? first.id : 'NEW_ITEM',
+        customName: first ? first.name : '',
+        category: 'Materia Prima / Insumo',
+        qty: 10,
+        unitCost: first ? first.cost : 100
+      }
+    ]);
+  };
+
+  const removePoLine = (idx) => {
+    if (poItems.length <= 1) return;
+    setPoItems(poItems.filter((_, i) => i !== idx));
   };
 
   const updatePoLine = (idx, field, val) => {
     const copy = [...poItems];
     if (field === 'productId') {
-      const prod = inventory.find((p) => p.id === val);
-      copy[idx] = { ...copy[idx], productId: val, unitCost: prod ? prod.cost : 0 };
+      if (val === 'NEW_ITEM') {
+        copy[idx] = {
+          ...copy[idx],
+          productId: 'NEW_ITEM',
+          customName: '',
+          category: 'Materia Prima / Insumo',
+          unitCost: copy[idx].unitCost || 100
+        };
+      } else {
+        const prod = inventory.find((p) => p.id === val);
+        copy[idx] = {
+          ...copy[idx],
+          productId: val,
+          customName: prod ? prod.name : '',
+          unitCost: prod ? prod.cost : 0
+        };
+      }
+    } else if (field === 'customName' || field === 'category') {
+      copy[idx] = { ...copy[idx], [field]: val };
     } else {
       copy[idx] = { ...copy[idx], [field]: Number(val) };
     }
@@ -2088,33 +2435,99 @@ function PurchasesModule({
 
   const createPO = (e) => {
     e.preventDefault();
-    if (!supplier.trim()) return;
+    const cleanSupplier = supplier.trim();
+    if (!cleanSupplier) return;
+
+    const validItems = poItems
+      .filter((it) => (it.productId !== 'NEW_ITEM' || (it.customName || '').trim()) && it.qty > 0)
+      .map((it) => {
+        const prod = inventory.find((p) => p.id === it.productId);
+        return {
+          productId: it.productId,
+          productName: prod ? prod.name : it.customName.trim(),
+          category: prod ? prod.category : it.category || 'Materia Prima / Insumo',
+          qty: Number(it.qty),
+          unitCost: Number(it.unitCost)
+        };
+      });
+
+    if (validItems.length === 0) {
+      notify('Agrega al menos un material/producto con su cantidad y costo.', 'error');
+      return;
+    }
+
+    // Dar de alta o actualizar proveedor automáticamente en el directorio
+    if (setSuppliers) {
+      const existingIdx = (suppliers || []).findIndex(
+        (s) => s.name.toLowerCase() === cleanSupplier.toLowerCase()
+      );
+      if (existingIdx >= 0) {
+        if (supplierContact.trim()) {
+          const copy = [...suppliers];
+          copy[existingIdx] = { ...copy[existingIdx], contact: supplierContact.trim() };
+          setSuppliers(copy);
+        }
+      } else {
+        setSuppliers([
+          {
+            id: `PROV-${String((suppliers || []).length + 1).padStart(2, '0')}`,
+            name: cleanSupplier,
+            contact: supplierContact.trim()
+          },
+          ...(suppliers || [])
+        ]);
+      }
+    }
+
     const id = `PO-2026-${String(purchases.length + 1).padStart(3, '0')}`;
     const created = {
       id,
-      supplier,
+      supplier: cleanSupplier,
+      contact: supplierContact.trim(),
       date: new Date().toISOString().slice(0, 10),
       status: 'Orden Enviada',
-      items: poItems
+      items: validItems
     };
     setPurchases([created, ...purchases]);
     setShowModal(false);
-    notify(`Orden de Compra ${id} enviada a ${supplier}.`);
+    notify(`Orden ${id} guardada y proveedor "${cleanSupplier}" agregado.`);
   };
 
   const receiveMerchandise = (po) => {
     if (po.status === 'Recibido') return;
-    const nextInventory = inventory.map((item) => {
-      const line = po.items.find((l) => l.productId === item.id);
-      if (line) {
-        return {
-          ...item,
-          stock: item.stock + line.qty,
-          cost: line.unitCost > 0 ? line.unitCost : item.cost
+    let nextInventory = [...inventory];
+
+    po.items.forEach((line) => {
+      const existingIdx = nextInventory.findIndex(
+        (it) =>
+          it.id === line.productId ||
+          (line.productName &&
+            it.name.toLowerCase() === line.productName.toLowerCase())
+      );
+
+      if (existingIdx >= 0) {
+        nextInventory[existingIdx] = {
+          ...nextInventory[existingIdx],
+          stock: nextInventory[existingIdx].stock + line.qty,
+          cost: line.unitCost > 0 ? line.unitCost : nextInventory[existingIdx].cost
         };
+      } else if (line.productName) {
+        // Si el material era nuevo, se crea automáticamente en el Inventario
+        nextInventory.unshift({
+          id: `INS-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+          sku: `MAT-${String(nextInventory.length + 1).padStart(3, '0')}`,
+          name: line.productName,
+          category: line.category || 'Materia Prima / Insumo',
+          size: 'Estándar',
+          color: 'N/A',
+          cost: line.unitCost,
+          price: 0,
+          stock: line.qty,
+          minStock: 10
+        });
       }
-      return item;
     });
+
     setInventory(nextInventory);
     setPurchases(
       purchases.map((p) => (p.id === po.id ? { ...p, status: 'Recibido' } : p))
@@ -2122,104 +2535,183 @@ function PurchasesModule({
     notify(`Mercancía de ${po.id} ingresada al inventario.`);
   };
 
+  const draftPoSubtotal = poItems.reduce(
+    (sum, it) => sum + (Number(it.qty) || 0) * (Number(it.unitCost) || 0),
+    0
+  );
+
   return (
     <div className="space-y-5">
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
-            Compras y Abastecimiento de Taller
+            Compras, Materiales y Proveedores — Leyenda Hats
           </h1>
           <p className="text-xs text-gray-500">
-            Compra de campanas de lana, palma, tafiletes, toquillas y surtido de maquila.
+            Registra proveedor, material (existente o nuevo), cantidad y costo; los proveedores se guardan solos.
           </p>
         </div>
 
-        <button
-          onClick={handleOpenPO}
-          className="bg-[#714B67] hover:bg-[#5c3c53] text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nueva Orden de Compra</span>
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {purchases.map((po) => {
-          const subtotal = po.items.reduce(
-            (sum, it) => sum + it.qty * it.unitCost,
-            0
-          );
-          const total = subtotal * (1 + IVA_RATE);
-          return (
-            <div
-              key={po.id}
-              className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex flex-col justify-between space-y-4"
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex bg-gray-100 p-1 rounded-lg border border-gray-200">
+            <button
+              onClick={() => setViewSection('ordenes')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
+                viewSection === 'ordenes'
+                  ? 'bg-[#714B67] text-white'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
             >
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-bold text-sm text-[#714B67]">{po.id}</span>
-                  <span
-                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                      po.status === 'Recibido'
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {po.status}
-                  </span>
-                </div>
-                <h3 className="font-extrabold text-gray-900 text-base">
-                  {po.supplier}
-                </h3>
-                <p className="text-xs text-gray-500 mb-3">Fecha: {po.date}</p>
+              Órdenes ({purchases.length})
+            </button>
+            <button
+              onClick={() => setViewSection('proveedores')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
+                viewSection === 'proveedores'
+                  ? 'bg-[#017E84] text-white'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Proveedores Guardados ({(suppliers || []).length})
+            </button>
+          </div>
 
-                <div className="space-y-1.5 border-t border-b py-2.5 text-xs">
-                  {po.items.map((line, i) => {
-                    const prod = inventory.find((p) => p.id === line.productId);
-                    return (
-                      <div key={i} className="flex justify-between">
-                        <span className="text-gray-700">
-                          <strong>{line.qty}x</strong> {prod?.name || 'Insumo'}
-                        </span>
-                        <span className="font-semibold text-gray-900">
-                          {formatMXN(line.qty * line.unitCost)}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <div>
-                  <span className="text-xs text-gray-500 block">Total c/IVA:</span>
-                  <span className="text-lg font-extrabold text-gray-900">
-                    {formatMXN(total)}
-                  </span>
-                </div>
-
-                {po.status === 'Orden Enviada' ? (
-                  <button
-                    onClick={() => receiveMerchandise(po)}
-                    className="bg-[#017E84] hover:bg-[#016368] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Recibir Mercancía (+Stock)</span>
-                  </button>
-                ) : (
-                  <span className="text-xs font-semibold text-emerald-700">
-                    ✓ Ingresado a Almacén
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        })}
+          <button
+            onClick={() => handleOpenPO()}
+            className="bg-[#714B67] hover:bg-[#5c3c53] text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nueva Orden de Compra</span>
+          </button>
+        </div>
       </div>
+
+      {viewSection === 'proveedores' && (
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
+                  <th className="py-3 px-4">Proveedor</th>
+                  <th className="py-3 px-4">Teléfono / Contacto</th>
+                  <th className="py-3 px-4 text-center">Compras Realizadas</th>
+                  <th className="py-3 px-4 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {(suppliers || []).map((sup) => {
+                  const poCount = purchases.filter(
+                    (p) => p.supplier.toLowerCase() === sup.name.toLowerCase()
+                  ).length;
+                  return (
+                    <tr key={sup.id} className="hover:bg-gray-50">
+                      <td className="py-3 px-4 font-bold text-gray-900">{sup.name}</td>
+                      <td className="py-3 px-4 text-gray-600">{sup.contact || 'Sin teléfono'}</td>
+                      <td className="py-3 px-4 text-center font-semibold text-[#714B67]">
+                        {poCount}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          onClick={() => handleOpenPO(sup.name, sup.contact || '')}
+                          className="text-xs font-bold bg-[#714B67]/10 text-[#714B67] hover:bg-[#714B67] hover:text-white px-3 py-1.5 rounded-lg transition-colors"
+                        >
+                          + Comprar a este Proveedor
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {viewSection === 'ordenes' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {purchases.map((po) => {
+            const subtotal = po.items.reduce(
+              (sum, it) => sum + it.qty * it.unitCost,
+              0
+            );
+            const total = subtotal * (1 + IVA_RATE);
+            return (
+              <div
+                key={po.id}
+                className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex flex-col justify-between space-y-4"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-bold text-sm text-[#714B67]">{po.id}</span>
+                    <span
+                      className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                        po.status === 'Recibido'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {po.status}
+                    </span>
+                  </div>
+                  <h3 className="font-extrabold text-gray-900 text-base">
+                    {po.supplier}
+                  </h3>
+                  <p className="text-xs text-gray-500 mb-3">
+                    Fecha: {po.date} {po.contact ? `• Tel: ${po.contact}` : ''}
+                  </p>
+
+                  <div className="space-y-1.5 border-t border-b py-2.5 text-xs">
+                    {po.items.map((line, i) => {
+                      const prod = inventory.find((p) => p.id === line.productId);
+                      const displayName = prod?.name || line.productName || 'Insumo';
+                      return (
+                        <div key={i} className="flex justify-between">
+                          <span className="text-gray-700">
+                            <strong>{line.qty}x</strong> {displayName}{' '}
+                            <span className="text-gray-400">
+                              ({formatMXN(line.unitCost)} c/u)
+                            </span>
+                          </span>
+                          <span className="font-semibold text-gray-900">
+                            {formatMXN(line.qty * line.unitCost)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <div>
+                    <span className="text-xs text-gray-500 block">Total c/IVA:</span>
+                    <span className="text-lg font-extrabold text-gray-900">
+                      {formatMXN(total)}
+                    </span>
+                  </div>
+
+                  {po.status === 'Orden Enviada' ? (
+                    <button
+                      onClick={() => receiveMerchandise(po)}
+                      className="bg-[#017E84] hover:bg-[#016368] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Recibir Mercancía (+Stock)</span>
+                    </button>
+                  ) : (
+                    <span className="text-xs font-semibold text-emerald-700">
+                      ✓ Ingresado a Almacén
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {showModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-xl max-w-2xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 mb-4">
               <h3 className="text-lg font-bold text-gray-900">
                 Crear Orden de Compra a Proveedor
@@ -2233,75 +2725,153 @@ function PurchasesModule({
             </div>
 
             <form onSubmit={createPO} className="space-y-4 text-sm">
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Nombre del Proveedor *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ej. Fieltros y Campanas de San Francisco"
-                  value={supplier}
-                  onChange={(e) => setSupplier(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Proveedor (Escribe nuevo o elige guardado) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    list="saved-suppliers-list"
+                    placeholder="Ej. Fieltros y Campanas del Bajío"
+                    value={supplier}
+                    onChange={(e) => handleSelectSavedSupplier(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  />
+                  <datalist id="saved-suppliers-list">
+                    {(suppliers || []).map((s) => (
+                      <option key={s.id} value={s.name} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Teléfono / Contacto del Proveedor
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. 476-743-0000"
+                    value={supplierContact}
+                    onChange={(e) => setSupplierContact(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  />
+                </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="font-semibold text-gray-700">
-                    Insumos / Artículos a Solicitar
+                    Materiales / Productos Comprados
                   </label>
                   <button
                     type="button"
                     onClick={addPoLine}
-                    className="text-xs font-bold text-[#714B67] hover:underline"
+                    className="text-xs font-bold text-[#714B67] hover:underline flex items-center gap-1"
                   >
-                    + Agregar Fila
+                    <Plus className="w-3.5 h-3.5" /> Agregar Material
                   </button>
+                </div>
+
+                <div className="grid grid-cols-12 gap-2 px-2 pb-1 text-[11px] font-bold uppercase text-gray-400">
+                  <span className="col-span-6">Material / Producto</span>
+                  <span className="col-span-2 text-center">Cantidad</span>
+                  <span className="col-span-3 text-right">Costo Unit. ($)</span>
+                  <span className="col-span-1"></span>
                 </div>
 
                 <div className="space-y-2">
                   {poItems.map((line, idx) => (
                     <div
                       key={idx}
-                      className="grid grid-cols-12 gap-2 items-center bg-gray-50 p-2 rounded-lg"
+                      className="bg-gray-50 p-2.5 rounded-lg border border-gray-200/80 space-y-2"
                     >
-                      <select
-                        value={line.productId}
-                        onChange={(e) =>
-                          updatePoLine(idx, 'productId', e.target.value)
-                        }
-                        className="col-span-6 border border-gray-300 rounded-md px-2 py-1.5 text-xs"
-                      >
-                        {inventory.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
+                      <div className="grid grid-cols-12 gap-2 items-center">
+                        <select
+                          value={line.productId}
+                          onChange={(e) =>
+                            updatePoLine(idx, 'productId', e.target.value)
+                          }
+                          className="col-span-6 border border-gray-300 rounded-md px-2 py-1.5 text-xs bg-white"
+                        >
+                          {inventory.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                          <option value="NEW_ITEM">
+                            + Escribir material / producto nuevo...
                           </option>
-                        ))}
-                      </select>
-                      <input
-                        type="number"
-                        min="1"
-                        value={line.qty}
-                        onChange={(e) => updatePoLine(idx, 'qty', e.target.value)}
-                        className="col-span-3 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-center"
-                        placeholder="Cant."
-                      />
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={line.unitCost}
-                        onChange={(e) =>
-                          updatePoLine(idx, 'unitCost', e.target.value)
-                        }
-                        className="col-span-3 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-right"
-                        placeholder="Costo Unit."
-                      />
+                        </select>
+                        <input
+                          type="number"
+                          min="1"
+                          value={line.qty}
+                          onChange={(e) => updatePoLine(idx, 'qty', e.target.value)}
+                          className="col-span-2 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-center bg-white"
+                          placeholder="Cant."
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={line.unitCost}
+                          onChange={(e) =>
+                            updatePoLine(idx, 'unitCost', e.target.value)
+                          }
+                          className="col-span-3 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-right bg-white"
+                          placeholder="Costo $"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removePoLine(idx)}
+                          className="col-span-1 text-red-500 hover:text-red-700 flex justify-center"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {line.productId === 'NEW_ITEM' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            required
+                            placeholder="Nombre del material nuevo (ej. Cinta grosgrain negra)"
+                            value={line.customName || ''}
+                            onChange={(e) =>
+                              updatePoLine(idx, 'customName', e.target.value)
+                            }
+                            className="border border-gray-300 rounded-md px-2.5 py-1.5 text-xs bg-white"
+                          />
+                          <select
+                            value={line.category || 'Materia Prima / Insumo'}
+                            onChange={(e) =>
+                              updatePoLine(idx, 'category', e.target.value)
+                            }
+                            className="border border-gray-300 rounded-md px-2 py-1.5 text-xs bg-white"
+                          >
+                            <option value="Materia Prima / Insumo">
+                              Guardar en Inventario como Insumo
+                            </option>
+                            <option value="Sombrero Terminado">
+                              Guardar en Inventario como Sombrero
+                            </option>
+                          </select>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
+              </div>
+
+              <div className="bg-purple-50/70 border border-purple-200 rounded-lg p-3 flex items-center justify-between text-xs">
+                <span className="font-semibold text-[#714B67]">
+                  Total de la orden (c/IVA):
+                </span>
+                <span className="text-base font-extrabold text-[#714B67]">
+                  {formatMXN(draftPoSubtotal * (1 + IVA_RATE))}
+                </span>
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t">
@@ -3495,6 +4065,7 @@ function PayrollModule({
     payrolls[payrolls.length - 1]?.id || ''
   );
   const [receiptModal, setReceiptModal] = useState(null);
+  const [labelSize, setLabelSize] = useState('100x50');
 
   const [showNewWeekModal, setShowNewWeekModal] = useState(false);
   const [weekStartInput, setWeekStartInput] = useState('');
@@ -3609,6 +4180,7 @@ function PayrollModule({
               ? Math.min(6, attended)
               : 6,
           bonus: 0,
+          absenceDeduction,
           loanDeduction,
           deductions: absenceDeduction + loanDeduction
         };
@@ -3689,15 +4261,18 @@ function PayrollModule({
 
             if (emp.payType === 'Sueldo Fijo Semanal') {
               const dailyRate = emp.rate / 6;
+              const absenceDed = Math.round(faltasCount * dailyRate);
               return {
                 ...ent,
                 unitsWorked: attendedDays > 0 ? attendedDays : ent.unitsWorked,
+                absenceDeduction: absenceDed,
                 loanDeduction,
-                deductions: Math.round(faltasCount * dailyRate) + loanDeduction
+                deductions: absenceDed + loanDeduction
               };
             }
             return {
               ...ent,
+              absenceDeduction: 0,
               loanDeduction,
               deductions: loanDeduction
             };
@@ -4115,13 +4690,15 @@ function PayrollModule({
                                 setReceiptModal({
                                   ...row,
                                   period: currentPayroll.period,
+                                  endDate: currentPayroll.endDate,
                                   status: currentPayroll.status
                                 })
                               }
-                              className="p-2 text-gray-600 hover:text-[#714B67] rounded-lg hover:bg-gray-100"
-                              title="Ver Recibo de Nómina"
+                              className="px-2.5 py-1.5 text-xs font-bold text-[#714B67] bg-purple-50 hover:bg-[#714B67] hover:text-white rounded-lg inline-flex items-center gap-1 transition-colors"
+                              title="Imprimir Etiqueta Térmica de Pago"
                             >
-                              <Printer className="w-4 h-4" />
+                              <Printer className="w-3.5 h-3.5" />
+                              <span>Etiqueta</span>
                             </button>
                           </td>
                         </tr>
@@ -4179,9 +4756,9 @@ function PayrollModule({
                   <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
                     <th className="py-3 px-4">Trabajador / Ingreso</th>
                     <th className="py-3 px-4 text-right">Salario Diario ($)</th>
-                    <th className="py-3 px-4 text-center">Días Trab. Año</th>
-                    <th className="py-3 px-4 text-center">Días Prestación</th>
-                    <th className="py-3 px-4 text-center">Días Proporc.</th>
+                    <th className="py-3 px-4 text-center">Días Laborados</th>
+                    <th className="py-3 px-4 text-center">Días Ley (LFT)</th>
+                    <th className="py-3 px-4 text-center">Proporcional</th>
                     <th className="py-3 px-4 text-right">Aguinaldo Neto</th>
                     <th className="py-3 px-4 text-center">Recibo</th>
                   </tr>
@@ -4192,7 +4769,7 @@ function PayrollModule({
                       <td className="py-3 px-4">
                         <p className="font-bold text-gray-900">{row.emp.name}</p>
                         <p className="text-xs text-gray-500">
-                          {row.emp.role} • Ingreso: {row.emp.hireDate || '2025-01-01'}
+                          {row.emp.role} • Ingreso: {row.emp.hireDate || `${aguinaldoYear}-01-01`}
                         </p>
                       </td>
                       <td className="py-3 px-4 text-right">
@@ -4208,14 +4785,14 @@ function PayrollModule({
                               e.target.value
                             )
                           }
-                          className="w-24 border border-gray-300 rounded px-2 py-1 text-right font-semibold text-gray-800"
+                          className="w-24 border border-gray-300 rounded px-2 py-1 text-right font-semibold"
                         />
                       </td>
                       <td className="py-3 px-4 text-center">
                         <input
                           type="number"
                           min="0"
-                          max="365"
+                          max="366"
                           value={row.daysWorked}
                           onChange={(e) =>
                             updateAguinaldoField(
@@ -4224,7 +4801,7 @@ function PayrollModule({
                               e.target.value
                             )
                           }
-                          className="w-20 border border-gray-300 rounded px-2 py-1 text-center font-semibold"
+                          className="w-16 border border-gray-300 rounded px-2 py-1 text-center font-semibold"
                         />
                       </td>
                       <td className="py-3 px-4 text-center">
@@ -4240,10 +4817,10 @@ function PayrollModule({
                               e.target.value
                             )
                           }
-                          className="w-16 border border-gray-300 rounded px-2 py-1 text-center font-semibold text-[#714B67]"
+                          className="w-16 border border-gray-300 rounded px-2 py-1 text-center font-semibold"
                         />
                       </td>
-                      <td className="py-3 px-4 text-center font-medium text-gray-700">
+                      <td className="py-3 px-4 text-center font-semibold text-gray-700">
                         {row.proportionalDays.toFixed(2)} días
                       </td>
                       <td className="py-3 px-4 text-right font-extrabold text-[#2E8540]">
@@ -4257,7 +4834,7 @@ function PayrollModule({
                               year: aguinaldoYear
                             })
                           }
-                          className="p-2 text-gray-600 hover:text-[#714B67] rounded-lg hover:bg-gray-100"
+                          className="p-1.5 text-gray-500 hover:text-[#714B67] rounded hover:bg-gray-100"
                           title="Imprimir Recibo de Aguinaldo"
                         >
                           <Printer className="w-4 h-4" />
@@ -4272,84 +4849,178 @@ function PayrollModule({
         </div>
       )}
 
-      {receiptModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl border border-gray-200">
-            <div className="text-center border-b pb-3 mb-4">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-[#714B67]">
-                LEYENDA HATS — FÁBRICA DE SOMBREROS
-              </p>
-              <h3 className="text-lg font-extrabold text-gray-900">
-                Recibo de Nómina Semanal
-              </h3>
-              <p className="text-xs text-gray-500">{receiptModal.period}</p>
-            </div>
+      {receiptModal && (() => {
+        const sueldoConBonos =
+          (receiptModal.baseAmount || 0) + (receiptModal.bonus || 0);
+        const prestamosVal = receiptModal.loanDeduction || 0;
+        const faltasVal =
+          receiptModal.absenceDeduction !== undefined
+            ? receiptModal.absenceDeduction
+            : Math.max(0, (receiptModal.deductions || 0) - prestamosVal);
 
-            <div className="space-y-2 text-sm mb-4">
-              <div className="flex justify-between">
-                <span className="text-gray-500">Trabajador:</span>
-                <span className="font-bold text-gray-900">
-                  {receiptModal.emp.name}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">Puesto:</span>
-                <span className="text-gray-800">{receiptModal.emp.role}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">Esquema:</span>
-                <span className="text-gray-800">{receiptModal.emp.payType}</span>
-              </div>
-            </div>
+        const formatPayDateEs = (isoDate) => {
+          if (!isoDate) return receiptModal.period;
+          const d = new Date(`${isoDate}T12:00:00`);
+          if (isNaN(d.getTime())) return isoDate;
+          const day = String(d.getDate()).padStart(2, '0');
+          const month = d
+            .toLocaleDateString('es-MX', { month: 'long' })
+            .toUpperCase();
+          const year = d.getFullYear();
+          return `${day}-${month}-${year}`;
+        };
 
-            <div className="bg-gray-50 p-3.5 rounded-lg space-y-1.5 text-sm border">
-              <div className="flex justify-between">
-                <span>
-                  Percepción Base ({receiptModal.unitsWorked}{' '}
-                  {receiptModal.emp.payType === 'Destajo / Pieza'
-                    ? 'pzas'
-                    : 'días'}
-                  ):
-                </span>
-                <span className="font-semibold">
-                  {formatMXN(receiptModal.baseAmount)}
-                </span>
-              </div>
-              <div className="flex justify-between text-emerald-700">
-                <span>Bonos / Premios:</span>
-                <span>+ {formatMXN(receiptModal.bonus)}</span>
-              </div>
-              <div className="flex justify-between text-red-600">
-                <span>Deducciones / Faltas:</span>
-                <span>- {formatMXN(receiptModal.deductions)}</span>
-              </div>
-              <div className="flex justify-between font-extrabold text-base text-gray-900 border-t pt-2 mt-1">
-                <span>Neto Recibido:</span>
-                <span>{formatMXN(receiptModal.netPay)}</span>
-              </div>
-            </div>
+        const isSmallLabel = labelSize === '76x51';
 
-            <div className="mt-6 pt-6 border-t border-dashed text-center text-xs text-gray-400">
-              Firma de Conformidad del Trabajador
-            </div>
+        return (
+          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+            <style>{`
+              @media print {
+                body * { visibility: hidden !important; }
+                #thermal-payroll-label, #thermal-payroll-label * {
+                  visibility: visible !important;
+                }
+                #thermal-payroll-label {
+                  position: fixed !important;
+                  left: 0 !important;
+                  top: 0 !important;
+                  width: ${isSmallLabel ? '76mm' : '100mm'} !important;
+                  height: ${isSmallLabel ? '51mm' : '50mm'} !important;
+                  margin: 0 !important;
+                  padding: ${isSmallLabel ? '2.5mm 3mm' : '3mm 4mm'} !important;
+                  border: none !important;
+                  box-shadow: none !important;
+                  background: #ffffff !important;
+                }
+              }
+            `}</style>
 
-            <div className="flex justify-end gap-2 mt-5">
-              <button
-                onClick={() => window.print()}
-                className="px-4 py-2 bg-[#714B67] text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
-              >
-                <Printer className="w-3.5 h-3.5" /> Imprimir
-              </button>
-              <button
-                onClick={() => setReceiptModal(null)}
-                className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs font-bold"
-              >
-                Cerrar
-              </button>
+            <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-gray-200 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                <div>
+                  <h3 className="text-base font-extrabold text-gray-900">
+                    Etiqueta Térmica de Raya Semanal
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Lista para impresora térmica y pegar en sobre de pago
+                  </p>
+                </div>
+
+                <div className="inline-flex bg-gray-100 p-1 rounded-lg border text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setLabelSize('100x50')}
+                    className={`px-2.5 py-1 rounded font-bold ${
+                      labelSize === '100x50'
+                        ? 'bg-[#714B67] text-white'
+                        : 'text-gray-600'
+                    }`}
+                  >
+                    4×2" (100×50 mm)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLabelSize('76x51')}
+                    className={`px-2.5 py-1 rounded font-bold ${
+                      labelSize === '76x51'
+                        ? 'bg-[#714B67] text-white'
+                        : 'text-gray-600'
+                    }`}
+                  >
+                    3×2" (76×51 mm)
+                  </button>
+                </div>
+              </div>
+
+              {/* VISTA PREVIA A ESCALA REAL DE LA ETIQUETA TÉRMICA */}
+              <div className="bg-gray-100 p-4 rounded-xl flex items-center justify-center border border-dashed border-gray-300">
+                <div
+                  id="thermal-payroll-label"
+                  style={{
+                    width: isSmallLabel ? '76mm' : '100mm',
+                    minHeight: isSmallLabel ? '51mm' : '50mm'
+                  }}
+                  className="bg-white text-black border-2 border-black rounded-md px-3.5 py-2.5 shadow-sm flex flex-col justify-between font-mono select-none"
+                >
+                  <div className="flex items-center justify-between border-b border-black pb-1 mb-1">
+                    <div className="flex items-center gap-1.5">
+                      <LeyendaHatsLogo className="w-7 h-7" />
+                      <div className="leading-tight">
+                        <p className="text-[11px] font-black tracking-wider">
+                          LEYENDA HATS
+                        </p>
+                        <p className="text-[7px] font-bold tracking-widest">
+                          RECIBO DE RAYA
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[8px] font-bold border border-black px-1 py-0.5">
+                      {receiptModal.emp.payType === 'Destajo / Pieza'
+                        ? `${receiptModal.unitsWorked} PZAS`
+                        : `${receiptModal.unitsWorked} DÍAS`}
+                    </span>
+                  </div>
+
+                  <div className="space-y-0.5 text-[10.5px] leading-snug">
+                    <div className="flex justify-between gap-1">
+                      <span className="font-bold">TRABAJADOR:</span>
+                      <span className="font-black uppercase text-right truncate">
+                        {receiptModal.emp.name}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-1">
+                      <span className="font-bold">FECHA DE PAGO:</span>
+                      <span className="font-bold">
+                        {formatPayDateEs(receiptModal.endDate)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-1">
+                      <span className="font-bold">SUELDO:</span>
+                      <span className="font-bold">
+                        {formatMXN(sueldoConBonos)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-1">
+                      <span className="font-bold">PRÉSTAMOS:</span>
+                      <span className="font-bold">
+                        {formatMXN(prestamosVal)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-1">
+                      <span className="font-bold">FALTAS:</span>
+                      <span className="font-bold">
+                        {faltasVal > 0 ? formatMXN(faltasVal) : '$ 0.00'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="border-t-2 border-black pt-1 mt-1 flex justify-between items-center text-[12px]">
+                    <span className="font-black">TOTAL PAGADO:</span>
+                    <span className="font-black text-[13px]">
+                      {formatMXN(receiptModal.netPay)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  onClick={() => window.print()}
+                  className="px-4 py-2 bg-[#714B67] hover:bg-[#5c3c53] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow"
+                >
+                  <Printer className="w-4 h-4" /> Imprimir Etiqueta
+                </button>
+                <button
+                  onClick={() => setReceiptModal(null)}
+                  className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-bold"
+                >
+                  Cerrar
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {showNewWeekModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
