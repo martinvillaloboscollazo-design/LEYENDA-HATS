@@ -3543,7 +3543,8 @@ function PayrollModule({
       startDate.setDate(startDate.getDate() + diffToMonday);
     }
     const endDate = new Date(startDate);
-    endDate.setDate(startDate.getDate() + 6);
+    // Semana laboral estándar de Lunes a Sábado (6 días, pago el Sábado)
+    endDate.setDate(startDate.getDate() + 5);
 
     const startStr = toLocalISO(startDate);
     const endStr = toLocalISO(endDate);
@@ -3595,7 +3596,8 @@ function PayrollModule({
         );
         const loanDeduction = empActiveLoans.reduce((sum, l) => {
           const remaining = Math.max(0, l.totalAmount - l.paidAmount);
-          return sum + Math.min(remaining, l.weeklyDeduction);
+          if (l.fullOnSaturday !== false) return sum + remaining;
+          return sum + Math.min(remaining, l.weeklyDeduction || remaining);
         }, 0);
 
         return {
@@ -3616,7 +3618,7 @@ function PayrollModule({
     setPayrolls([...payrolls, newPayroll]);
     setSelectedPayrollId(newId);
     setShowNewWeekModal(false);
-    notify(`Nómina "${newPayroll.period}" creada con descuentos de préstamos aplicados.`);
+    notify(`Nómina "${newPayroll.period}" creada con el total de préstamos acumulados.`);
   };
 
   const handleConfirmDeletePayroll = () => {
@@ -3681,7 +3683,8 @@ function PayrollModule({
             );
             const loanDeduction = empActiveLoans.reduce((sum, l) => {
               const remaining = Math.max(0, l.totalAmount - l.paidAmount);
-              return sum + Math.min(remaining, l.weeklyDeduction);
+              if (l.fullOnSaturday !== false) return sum + remaining;
+              return sum + Math.min(remaining, l.weeklyDeduction || remaining);
             }, 0);
 
             if (emp.payType === 'Sueldo Fijo Semanal') {
@@ -3755,11 +3758,15 @@ function PayrollModule({
         if (!entry || entry.deductions <= 0) return loan;
 
         const remaining = Math.max(0, loan.totalAmount - loan.paidAmount);
+        const targetDiscount =
+          loan.fullOnSaturday !== false
+            ? remaining
+            : Math.min(remaining, loan.weeklyDeduction || remaining);
         const applied = Math.min(
           remaining,
           entry.loanDeduction !== undefined
             ? Math.min(entry.loanDeduction, entry.deductions)
-            : Math.min(loan.weeklyDeduction, entry.deductions)
+            : Math.min(targetDiscount, entry.deductions)
         );
         if (applied <= 0) return loan;
 
@@ -4363,7 +4370,7 @@ function PayrollModule({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Fecha Inicio *
+                    Fecha Inicio (Lunes) *
                   </label>
                   <input
                     type="date"
@@ -4373,7 +4380,7 @@ function PayrollModule({
                       const newStart = e.target.value;
                       if (!newStart) return;
                       const d = new Date(`${newStart}T12:00:00`);
-                      d.setDate(d.getDate() + 6);
+                      d.setDate(d.getDate() + 5);
                       handleWeekDatesChange(newStart, toLocalISO(d));
                     }}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
@@ -4381,7 +4388,7 @@ function PayrollModule({
                 </div>
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Fecha Fin (Cierre) *
+                    Fecha Pago (Sábado) *
                   </label>
                   <input
                     type="date"
@@ -4539,7 +4546,7 @@ function PayrollModule({
 }
 
 // ============================================================================
-// MÓDULO 6B: PRÉSTAMOS, ADELANTOS Y DEDUCCIONES SEMANALES DE PERSONAL
+// MÓDULO 6B: PRÉSTAMOS, VALES DIARIOS ACUMULADOS Y DESCUENTO TOTAL EL SÁBADO
 // ============================================================================
 function LoansModule({ loans, setLoans, employees, notify }) {
   const [filterStatus, setFilterStatus] = useState('Activo');
@@ -4550,20 +4557,28 @@ function LoansModule({ loans, setLoans, employees, notify }) {
 
   const activeEmployees = employees.filter((e) => e.status === 'Activo');
 
+  const getLocalToday = () => {
+    const now = new Date();
+    const offset = now.getTimezoneOffset() * 60000;
+    return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+  };
+
   const [loanForm, setLoanForm] = useState({
     employeeId: activeEmployees[0]?.id || '',
-    date: new Date().toISOString().slice(0, 10),
-    concept: 'Préstamo Personal',
-    totalAmount: 1500,
+    date: getLocalToday(),
+    concept: 'Vale / Adelanto del día',
+    amount: 300,
+    fullOnSaturday: true,
     weeklyDeduction: 300
   });
 
   const openCreateLoan = () => {
     setLoanForm({
       employeeId: activeEmployees[0]?.id || '',
-      date: new Date().toISOString().slice(0, 10),
-      concept: 'Préstamo Personal',
-      totalAmount: 1500,
+      date: getLocalToday(),
+      concept: 'Vale / Adelanto del día',
+      amount: 300,
+      fullOnSaturday: true,
       weeklyDeduction: 300
     });
     setShowNewLoanModal(true);
@@ -4571,32 +4586,88 @@ function LoansModule({ loans, setLoans, employees, notify }) {
 
   const handleSaveLoan = (e) => {
     e.preventDefault();
-    if (!loanForm.employeeId || loanForm.totalAmount <= 0) return;
+    const addedAmount = Number(loanForm.amount);
+    if (!loanForm.employeeId || addedAmount <= 0) return;
 
     const emp = employees.find((item) => item.id === loanForm.employeeId);
-    const created = {
-      id: `PREST-${String(loans.length + 1).padStart(3, '0')}`,
-      employeeId: loanForm.employeeId,
-      date: loanForm.date,
-      concept: loanForm.concept.trim() || 'Préstamo Personal',
-      totalAmount: Number(loanForm.totalAmount),
-      weeklyDeduction: Number(loanForm.weeklyDeduction) || Number(loanForm.totalAmount),
-      paidAmount: 0,
-      status: 'Activo',
-      history: []
-    };
-
-    setLoans([created, ...loans]);
-    setShowNewLoanModal(false);
-    notify(
-      `Préstamo de ${formatMXN(created.totalAmount)} registrado para ${emp?.name || 'trabajador'}.`
+    const conceptText = loanForm.concept.trim() || 'Vale / Adelanto del día';
+    const existingActiveLoan = loans.find(
+      (l) => l.employeeId === loanForm.employeeId && l.status === 'Activo'
     );
+
+    if (existingActiveLoan) {
+      const nextTotal = existingActiveLoan.totalAmount + addedAmount;
+      const nextRemaining = nextTotal - existingActiveLoan.paidAmount;
+      const nextWeekly = loanForm.fullOnSaturday
+        ? nextRemaining
+        : Number(loanForm.weeklyDeduction) || existingActiveLoan.weeklyDeduction;
+
+      setLoans(
+        loans.map((l) =>
+          l.id === existingActiveLoan.id
+            ? {
+                ...l,
+                totalAmount: nextTotal,
+                fullOnSaturday: loanForm.fullOnSaturday,
+                weeklyDeduction: nextWeekly,
+                date: loanForm.date,
+                advances: [
+                  ...(l.advances || [
+                    {
+                      date: l.date,
+                      amount: l.totalAmount,
+                      concept: l.concept || 'Préstamo inicial'
+                    }
+                  ]),
+                  {
+                    date: loanForm.date,
+                    amount: addedAmount,
+                    concept: conceptText
+                  }
+                ]
+              }
+            : l
+        )
+      );
+      notify(
+        `+${formatMXN(addedAmount)} sumados a ${emp?.name || 'trabajador'}. Acumulado a descontar el sábado: ${formatMXN(nextRemaining)}.`
+      );
+    } else {
+      const created = {
+        id: `VALE-${String(loans.length + 1).padStart(3, '0')}`,
+        employeeId: loanForm.employeeId,
+        date: loanForm.date,
+        concept: conceptText,
+        totalAmount: addedAmount,
+        fullOnSaturday: loanForm.fullOnSaturday,
+        weeklyDeduction: loanForm.fullOnSaturday
+          ? addedAmount
+          : Number(loanForm.weeklyDeduction) || addedAmount,
+        paidAmount: 0,
+        status: 'Activo',
+        advances: [
+          {
+            date: loanForm.date,
+            amount: addedAmount,
+            concept: conceptText
+          }
+        ],
+        history: []
+      };
+
+      setLoans([created, ...loans]);
+      notify(
+        `Préstamo de ${formatMXN(addedAmount)} registrado para ${emp?.name || 'trabajador'}.`
+      );
+    }
+
+    setShowNewLoanModal(false);
   };
 
   const openDirectPayment = (loan) => {
     const remaining = Math.max(0, loan.totalAmount - loan.paidAmount);
     setPaymentModalLoan(loan);
-    setDirectPaymentAmount(Math.min(remaining, loan.weeklyDeduction));
+    setDirectPaymentAmount(remaining);
   };
 
   const handleConfirmDirectPayment = (e) => {
@@ -4621,7 +4692,7 @@ function LoansModule({ loans, setLoans, employees, notify }) {
               history: [
                 ...(l.history || []),
                 {
-                  date: new Date().toISOString().slice(0, 10),
+                  date: getLocalToday(),
                   amount: applied,
                   note: 'Abono directo en efectivo'
                 }
@@ -4632,7 +4703,7 @@ function LoansModule({ loans, setLoans, employees, notify }) {
     );
     notify(
       isLiquidated
-        ? '¡Préstamo liquidado por completo!'
+        ? '¡Cuenta de préstamos liquidada por completo!'
         : `Abono de ${formatMXN(applied)} registrado.`
     );
     setPaymentModalLoan(null);
@@ -4655,15 +4726,19 @@ function LoansModule({ loans, setLoans, employees, notify }) {
     .filter((l) => l.status === 'Activo')
     .reduce((s, l) => s + Math.max(0, l.totalAmount - l.paidAmount), 0);
 
+  const existingLoanForSelectedEmp = loans.find(
+    (l) => l.employeeId === loanForm.employeeId && l.status === 'Activo'
+  );
+
   return (
     <div className="space-y-5">
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
-            Préstamos, Adelantos y Deducciones — Leyenda Hats
+            Préstamos y Vales Diarios — Leyenda Hats
           </h1>
           <p className="text-xs text-gray-500">
-            Los préstamos activos se descuentan automáticamente cada semana en el módulo de Nómina hasta quedar liquidados.
+            Si prestas varios días a la misma persona se suman en una sola cuenta y el sábado (día de pago) se descuenta el 100% de su sueldo.
           </p>
         </div>
 
@@ -4672,14 +4747,14 @@ function LoansModule({ loans, setLoans, employees, notify }) {
           className="bg-[#B45309] hover:bg-[#92400E] text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
         >
           <Plus className="w-4 h-4" />
-          <span>Registrar Préstamo / Adelanto</span>
+          <span>Registrar Préstamo / Vale del Día</span>
         </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
           <span className="text-xs font-bold uppercase text-gray-400">
-            Saldo Pendiente por Descontar
+            Total a Descontar este Sábado
           </span>
           <p className="text-2xl font-extrabold text-amber-700 mt-1">
             {formatMXN(totalPending)}
@@ -4688,7 +4763,7 @@ function LoansModule({ loans, setLoans, employees, notify }) {
 
         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
           <span className="text-xs font-bold uppercase text-gray-400">
-            Total Recuperado (Abonos / Nómina)
+            Total Descontado en Nóminas
           </span>
           <p className="text-2xl font-extrabold text-emerald-700 mt-1">
             {formatMXN(totalRecovered)}
@@ -4717,7 +4792,7 @@ function LoansModule({ loans, setLoans, employees, notify }) {
             }`}
           >
             {st === 'Activo'
-              ? `Activos (${loans.filter((l) => l.status === 'Activo').length})`
+              ? `Por Descontar (${loans.filter((l) => l.status === 'Activo').length})`
               : st === 'Liquidado'
               ? `Liquidados (${loans.filter((l) => l.status === 'Liquidado').length})`
               : `Todos (${loans.length})`}
@@ -4729,10 +4804,10 @@ function LoansModule({ loans, setLoans, employees, notify }) {
         <div className="bg-white rounded-xl border border-gray-200 p-10 text-center space-y-2">
           <HandCoins className="w-10 h-10 text-amber-500 mx-auto opacity-70" />
           <p className="text-sm font-bold text-gray-800">
-            No hay préstamos en esta vista
+            No hay préstamos acumulados en esta vista
           </p>
           <p className="text-xs text-gray-500">
-            Cuando un trabajador solicite un adelanto o préstamo, regístralo aquí para descontarlo automáticamente cada semana.
+            Cada préstamo o vale diario que registres se irá sumando al trabajador y se rebajará completo el sábado al generar la nómina.
           </p>
         </div>
       ) : (
@@ -4744,10 +4819,13 @@ function LoansModule({ loans, setLoans, employees, notify }) {
               loan.totalAmount > 0
                 ? Math.min(100, Math.round((loan.paidAmount / loan.totalAmount) * 100))
                 : 100;
-            const weeksLeft =
-              loan.weeklyDeduction > 0
-                ? Math.ceil(remaining / loan.weeklyDeduction)
-                : 0;
+            const advancesList = loan.advances || [
+              { date: loan.date, amount: loan.totalAmount, concept: loan.concept }
+            ];
+            const saturdayDiscount =
+              loan.fullOnSaturday !== false
+                ? remaining
+                : Math.min(remaining, loan.weeklyDeduction || remaining);
 
             return (
               <div
@@ -4758,12 +4836,13 @@ function LoansModule({ loans, setLoans, employees, notify }) {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span className="text-xs font-bold text-amber-700">
-                        {loan.id} • {loan.date}
+                        {loan.id} • {advancesList.length}{' '}
+                        {advancesList.length === 1 ? 'vale registrado' : 'vales acumulados'}
                       </span>
                       <h3 className="font-extrabold text-gray-900 text-base">
                         {emp?.name || 'Trabajador'}
                       </h3>
-                      <p className="text-xs text-gray-500">{loan.concept}</p>
+                      <p className="text-xs text-gray-500">{emp?.role || ''}</p>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span
@@ -4773,11 +4852,11 @@ function LoansModule({ loans, setLoans, employees, notify }) {
                             : 'bg-amber-100 text-amber-800'
                         }`}
                       >
-                        {loan.status}
+                        {loan.status === 'Liquidado' ? 'Liquidado' : 'Acumulado Semana'}
                       </span>
                       <button
                         onClick={() => setDeleteLoanTarget(loan)}
-                        title="Eliminar préstamo"
+                        title="Eliminar registro"
                         className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-gray-100"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -4785,13 +4864,32 @@ function LoansModule({ loans, setLoans, employees, notify }) {
                     </div>
                   </div>
 
+                  <div className="mt-3 bg-amber-50/70 border border-amber-200/80 rounded-lg p-3 space-y-1.5">
+                    <p className="text-[11px] font-bold uppercase text-amber-900">
+                      Desglose de Préstamos / Vales Sumados:
+                    </p>
+                    {advancesList.map((adv, idx) => (
+                      <div
+                        key={idx}
+                        className="flex justify-between text-xs text-gray-700"
+                      >
+                        <span>
+                          <strong>{adv.date}</strong> — {adv.concept}
+                        </span>
+                        <span className="font-bold text-gray-900">
+                          {formatMXN(adv.amount)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
                   <div className="mt-4 space-y-1.5">
                     <div className="flex justify-between text-xs font-semibold">
                       <span className="text-gray-600">
-                        Pagado: {formatMXN(loan.paidAmount)} ({pct}%)
+                        Descontado: {formatMXN(loan.paidAmount)} ({pct}%)
                       </span>
                       <span className="text-gray-900">
-                        Total: {formatMXN(loan.totalAmount)}
+                        Total Acumulado: {formatMXN(loan.totalAmount)}
                       </span>
                     </div>
                     <div className="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
@@ -4808,28 +4906,27 @@ function LoansModule({ loans, setLoans, employees, notify }) {
 
                   <div className="grid grid-cols-2 gap-2 mt-4 bg-gray-50 p-3 rounded-lg text-xs">
                     <div>
-                      <span className="text-gray-500 block">Descuento Semanal:</span>
+                      <span className="text-gray-500 block">
+                        Deducción Sábado (Nómina):
+                      </span>
                       <span className="font-bold text-red-600">
-                        {formatMXN(loan.weeklyDeduction)} / sem
+                        {loan.status === 'Activo'
+                          ? `${formatMXN(saturdayDiscount)} (100% total)`
+                          : '$0.00'}
                       </span>
                     </div>
                     <div className="text-right">
-                      <span className="text-gray-500 block">Saldo Restante:</span>
+                      <span className="text-gray-500 block">Saldo Pendiente:</span>
                       <span className="font-extrabold text-gray-900 text-sm">
                         {formatMXN(remaining)}
                       </span>
-                      {loan.status === 'Activo' && weeksLeft > 0 && (
-                        <span className="text-[11px] text-gray-400 block">
-                          (~{weeksLeft} {weeksLeft === 1 ? 'semana' : 'semanas'})
-                        </span>
-                      )}
                     </div>
                   </div>
 
                   {loan.history && loan.history.length > 0 && (
                     <div className="mt-3 pt-2 border-t border-gray-100 space-y-1">
                       <p className="text-[11px] font-bold uppercase text-gray-400">
-                        Últimos Abonos Descontados
+                        Cobros Aplicados
                       </p>
                       {loan.history.slice(-3).map((h, i) => (
                         <div
@@ -4855,7 +4952,7 @@ function LoansModule({ loans, setLoans, employees, notify }) {
                       className="text-xs font-bold bg-[#017E84] hover:bg-[#016368] text-white px-3.5 py-2 rounded-lg flex items-center gap-1.5"
                     >
                       <DollarSign className="w-3.5 h-3.5" />
-                      <span>Registrar Abono Extra</span>
+                      <span>Abono en Efectivo</span>
                     </button>
                   </div>
                 )}
@@ -4870,7 +4967,7 @@ function LoansModule({ loans, setLoans, employees, notify }) {
           <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b pb-3 mb-4">
               <h3 className="text-lg font-bold text-gray-900">
-                Nuevo Préstamo o Adelanto de Nómina
+                Registrar Préstamo / Vale del Día
               </h3>
               <button
                 onClick={() => setShowNewLoanModal(false)}
@@ -4901,10 +4998,24 @@ function LoansModule({ loans, setLoans, employees, notify }) {
                 </select>
               </div>
 
+              {existingLoanForSelectedEmp && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-900">
+                  Este trabajador ya tiene{' '}
+                  <strong>
+                    {formatMXN(
+                      existingLoanForSelectedEmp.totalAmount -
+                        existingLoanForSelectedEmp.paidAmount
+                    )}
+                  </strong>{' '}
+                  acumulados en la semana. Este nuevo monto se{' '}
+                  <strong>sumará automáticamente</strong> a su cuenta para cobrarse completo el sábado.
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Fecha de Entrega *
+                    Fecha del Préstamo *
                   </label>
                   <input
                     type="date"
@@ -4918,73 +5029,78 @@ function LoansModule({ loans, setLoans, employees, notify }) {
                 </div>
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Concepto / Motivo
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Ej. Adelanto quincena"
-                    value={loanForm.concept}
-                    onChange={(e) =>
-                      setLoanForm({ ...loanForm, concept: e.target.value })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Monto Prestado ($ MXN) *
+                    Monto de Hoy ($ MXN) *
                   </label>
                   <input
                     type="number"
                     min="1"
                     step="0.01"
                     required
-                    value={loanForm.totalAmount}
+                    value={loanForm.amount}
                     onChange={(e) =>
                       setLoanForm({
                         ...loanForm,
-                        totalAmount: Number(e.target.value)
+                        amount: Number(e.target.value)
                       })
                     }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Descuento Semanal ($) *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="0.01"
-                    required
-                    value={loanForm.weeklyDeduction}
-                    onChange={(e) =>
-                      setLoanForm({
-                        ...loanForm,
-                        weeklyDeduction: Number(e.target.value)
-                      })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold text-red-600"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold text-amber-800"
                   />
                 </div>
               </div>
 
-              {loanForm.totalAmount > 0 && loanForm.weeklyDeduction > 0 && (
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900">
-                  Se descontarán{' '}
-                  <strong>{formatMXN(loanForm.weeklyDeduction)}</strong> por
-                  semana durante aproximadamente{' '}
-                  <strong>
-                    {Math.ceil(loanForm.totalAmount / loanForm.weeklyDeduction)}{' '}
-                    semanas
-                  </strong>{' '}
-                  en automático al generar la nómina.
-                </div>
-              )}
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Concepto / Nota
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ej. Vale martes, comida, transporte..."
+                  value={loanForm.concept}
+                  onChange={(e) =>
+                    setLoanForm({ ...loanForm, concept: e.target.value })
+                  }
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                />
+              </div>
+
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-950 space-y-2">
+                <label className="flex items-center gap-2 font-bold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={loanForm.fullOnSaturday}
+                    onChange={(e) =>
+                      setLoanForm({
+                        ...loanForm,
+                        fullOnSaturday: e.target.checked
+                      })
+                    }
+                    className="rounded text-[#B45309]"
+                  />
+                  <span>
+                    Cobrar el 100% total acumulado el Sábado (día de pago)
+                  </span>
+                </label>
+                {!loanForm.fullOnSaturday && (
+                  <div className="pt-1">
+                    <label className="block font-semibold mb-1">
+                      O definir abono fijo por semana ($):
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      value={loanForm.weeklyDeduction}
+                      onChange={(e) =>
+                        setLoanForm({
+                          ...loanForm,
+                          weeklyDeduction: Number(e.target.value)
+                        })
+                      }
+                      className="w-full border border-gray-300 rounded px-2.5 py-1.5 bg-white font-bold"
+                    />
+                  </div>
+                )}
+              </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button
@@ -4998,7 +5114,9 @@ function LoansModule({ loans, setLoans, employees, notify }) {
                   type="submit"
                   className="px-4 py-2 bg-[#B45309] text-white rounded-lg font-semibold"
                 >
-                  Guardar Préstamo
+                  {existingLoanForSelectedEmp
+                    ? 'Sumar a su Cuenta'
+                    : 'Guardar Préstamo'}
                 </button>
               </div>
             </form>
