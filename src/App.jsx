@@ -86,7 +86,14 @@ const db = firebaseApp ? getFirestore(firebaseApp) : null;
 const cloudAppId =
   typeof __app_id !== 'undefined' && __app_id ? __app_id : 'leyenda-hats-erp';
 
-const SHARED_DOC_PATH = ['artifacts', cloudAppId, 'public', 'data', 'erp_state', 'leyenda_hats_main'];
+const SHARED_DOC_PATH = [
+  'artifacts',
+  cloudAppId,
+  'public',
+  'data',
+  'erp_state',
+  'leyenda_hats_main'
+];
 
 const INITIAL_JOB_POSITIONS = [
   {
@@ -356,9 +363,7 @@ const INITIAL_EMPLOYEES = [
 ];
 
 const INITIAL_ATTENDANCE = [];
-
 const INITIAL_PAYROLLS = [];
-
 const INITIAL_LOANS = [];
 
 const INITIAL_CUSTOMERS = [
@@ -390,38 +395,25 @@ function LeyendaHatsLogo({ className = 'w-12 h-12', inverted = false }) {
       xmlns="http://www.w3.org/2000/svg"
       aria-label="Leyenda Hats Internacional"
     >
-      {/* Silueta Jinete Charro / Vaquero a Caballo */}
       <g fill={fill}>
-        {/* Sombrero del jinete */}
         <ellipse cx="107" cy="24" rx="15" ry="3.2" transform="rotate(-8 107 24)" />
         <path d="M99 23 C100 14, 113 14, 115 22 Z" />
-        {/* Cabeza y torso del jinete */}
         <circle cx="106" cy="30" r="5" />
         <path d="M93 37 C98 34, 114 34, 118 39 L123 55 L117 69 L94 69 L88 53 Z" />
-        {/* Brazo y riendas */}
         <path d="M115 41 L126 54 L121 58 L112 47 Z" />
-        {/* Cabeza y cuello del caballo */}
         <path d="M116 54 C124 46, 136 45, 142 52 L149 69 C150 73, 145 76, 141 73 L135 64 L132 82 L117 80 Z" />
-        {/* Orejas del caballo */}
         <path d="M135 48 L137 40 L140 47 Z" />
         <path d="M139 49 L143 41 L144 49 Z" />
-        {/* Cuerpo del caballo */}
         <path d="M84 68 C96 63, 122 64, 134 74 C139 81, 137 95, 128 99 L88 99 C79 95, 78 75, 84 68 Z" />
-        {/* Pierna / Estribo del jinete */}
         <path d="M99 66 L108 66 L111 93 L103 93 Z" />
         <path d="M123 73 L131 89 L125 91 L118 76 Z" />
-        {/* Cola del caballo */}
         <path d="M82 72 C71 81, 69 102, 76 119 C78 112, 80 105, 82 116 C85 104, 86 90, 86 78 Z" />
-        {/* Patas delanteras */}
         <path d="M124 96 L128 122 L131 136 L125 136 L122 121 L118 97 Z" />
         <path d="M114 97 L116 122 L118 136 L112 136 L110 121 L108 97 Z" />
-        {/* Patas traseras */}
         <path d="M95 96 L94 121 L95 136 L89 136 L88 120 L89 96 Z" />
         <path d="M86 95 L82 119 L80 135 L75 135 L77 118 L81 94 Z" />
-        {/* Sombra base */}
         <ellipse cx="107" cy="138" rx="46" ry="2.6" />
       </g>
-      {/* Tipografía LEYENDA */}
       <text
         x="110"
         y="182"
@@ -434,7 +426,6 @@ function LeyendaHatsLogo({ className = 'w-12 h-12', inverted = false }) {
       >
         LEYENDA
       </text>
-      {/* Subtítulo HATS • INTERNACIONAL */}
       <text
         x="110"
         y="206"
@@ -512,6 +503,11 @@ export default function App() {
     return saved ? JSON.parse(saved) : INITIAL_SUPPLIERS;
   });
 
+  const [expenses, setExpenses] = useState(() => {
+    const saved = localStorage.getItem('sombreros_erp_expenses_v1');
+    return saved ? JSON.parse(saved) : [];
+  });
+
   const [toast, setToast] = useState(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
 
@@ -554,7 +550,15 @@ export default function App() {
   useEffect(() => {
     if (!db || !cloudUser) return;
 
-    const sharedDocRef = doc(db, SHARED_DOC_PATH[0], SHARED_DOC_PATH[1], SHARED_DOC_PATH[2], SHARED_DOC_PATH[3], SHARED_DOC_PATH[4], SHARED_DOC_PATH[5]);
+    const sharedDocRef = doc(
+      db,
+      SHARED_DOC_PATH[0],
+      SHARED_DOC_PATH[1],
+      SHARED_DOC_PATH[2],
+      SHARED_DOC_PATH[3],
+      SHARED_DOC_PATH[4],
+      SHARED_DOC_PATH[5]
+    );
 
     const unsubscribe = onSnapshot(
       sharedDocRef,
@@ -573,6 +577,7 @@ export default function App() {
           if (remoteData.loans) setLoans(remoteData.loans);
           if (remoteData.customers) setCustomers(remoteData.customers);
           if (remoteData.suppliers) setSuppliers(remoteData.suppliers);
+          if (remoteData.expenses) setExpenses(remoteData.expenses);
           hasLoadedInitialCloudRef.current = true;
           setCloudStatus('synced');
           setTimeout(() => {
@@ -591,6 +596,7 @@ export default function App() {
             loans,
             customers,
             suppliers,
+            expenses,
             updatedAt: new Date().toISOString()
           })
             .then(() => setCloudStatus('synced'))
@@ -620,12 +626,21 @@ export default function App() {
     localStorage.setItem('sombreros_erp_loans_v1', JSON.stringify(loans));
     localStorage.setItem('sombreros_erp_customers_v1', JSON.stringify(customers));
     localStorage.setItem('sombreros_erp_suppliers_v1', JSON.stringify(suppliers));
+    localStorage.setItem('sombreros_erp_expenses_v1', JSON.stringify(expenses));
 
     if (!db || !cloudUser || !hasLoadedInitialCloudRef.current) return;
     if (isRemoteUpdateRef.current) return;
 
     setCloudStatus('saving');
-    const sharedDocRef = doc(db, SHARED_DOC_PATH[0], SHARED_DOC_PATH[1], SHARED_DOC_PATH[2], SHARED_DOC_PATH[3], SHARED_DOC_PATH[4], SHARED_DOC_PATH[5]);
+    const sharedDocRef = doc(
+      db,
+      SHARED_DOC_PATH[0],
+      SHARED_DOC_PATH[1],
+      SHARED_DOC_PATH[2],
+      SHARED_DOC_PATH[3],
+      SHARED_DOC_PATH[4],
+      SHARED_DOC_PATH[5]
+    );
 
     const timer = setTimeout(() => {
       setDoc(sharedDocRef, {
@@ -639,6 +654,7 @@ export default function App() {
         loans,
         customers,
         suppliers,
+        expenses,
         updatedAt: new Date().toISOString()
       })
         .then(() => {
@@ -663,6 +679,7 @@ export default function App() {
     loans,
     customers,
     suppliers,
+    expenses,
     cloudUser
   ]);
 
@@ -677,6 +694,7 @@ export default function App() {
     setLoans(INITIAL_LOANS);
     setCustomers(INITIAL_CUSTOMERS);
     setSuppliers(INITIAL_SUPPLIERS);
+    setExpenses([]);
     setShowResetConfirm(false);
     notify('Datos de demostración restablecidos en la nube y localmente.');
   };
@@ -694,7 +712,8 @@ export default function App() {
       attendance,
       loans,
       customers,
-      suppliers
+      suppliers,
+      expenses
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], {
       type: 'application/json'
@@ -726,6 +745,7 @@ export default function App() {
           if (parsed.loans) setLoans(parsed.loans);
           if (parsed.customers) setCustomers(parsed.customers);
           if (parsed.suppliers) setSuppliers(parsed.suppliers);
+          if (parsed.expenses) setExpenses(parsed.expenses);
           notify('Respaldo restaurado con éxito y sincronizado en vivo.');
         } else {
           notify('El archivo seleccionado no tiene un formato válido.', 'error');
@@ -815,7 +835,7 @@ export default function App() {
     {
       id: 'compras',
       name: 'Compras',
-      subtitle: 'Proveedores y Almacén',
+      subtitle: 'Insumos y Gastos',
       icon: Truck,
       color: 'bg-[#714B67]',
       badge: purchases.filter((p) => p.status === 'Orden Enviada').length || null
@@ -1032,7 +1052,7 @@ export default function App() {
                     LEYENDA HATS — Panel Central
                   </h1>
                   <p className="text-sm text-gray-500 mt-1">
-                    Selecciona un módulo para gestionar almacén, ventas, compras, personal, préstamos, nómina y aguinaldos.
+                    Selecciona un módulo para gestionar almacén, ventas, compras, gastos, personal, préstamos y nómina.
                   </p>
                 </div>
               </div>
@@ -1196,6 +1216,8 @@ export default function App() {
             setInventory={setInventory}
             suppliers={suppliers}
             setSuppliers={setSuppliers}
+            expenses={expenses}
+            setExpenses={setExpenses}
             notify={notify}
           />
         )}
@@ -1245,6 +1267,7 @@ export default function App() {
             inventory={inventory}
             sales={sales}
             purchases={purchases}
+            expenses={expenses}
             employees={employees}
             payrolls={payrolls}
             attendance={attendance}
@@ -1694,7 +1717,7 @@ function InventoryModule({ inventory, setInventory, notify }) {
 }
 
 // ============================================================================
-// MÓDULO 2: VENTAS (COTIZACIONES, PEDIDOS Y DIRECTORIO DE CLIENTES)
+// MÓDULO 2: VENTAS (COTIZACIONES, PEDIDOS, DIRECTORIO CLIENTES Y ELIMINACIÓN)
 // ============================================================================
 function SalesModule({
   sales,
@@ -1708,6 +1731,7 @@ function SalesModule({
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showNewModal, setShowNewModal] = useState(false);
   const [viewSection, setViewSection] = useState('pedidos');
+  const [deleteSaleTarget, setDeleteSaleTarget] = useState(null);
 
   const sellableHats = inventory.filter(
     (it) => it.category === 'Sombrero Terminado' || it.price > 0
@@ -1795,7 +1819,11 @@ function SalesModule({
     if (!cleanCustomer || newItems.length === 0) return;
 
     const validItems = newItems
-      .filter((it) => (it.productId !== 'CUSTOM' || (it.customName || '').trim()) && it.qty > 0)
+      .filter(
+        (it) =>
+          (it.productId !== 'CUSTOM' || (it.customName || '').trim()) &&
+          it.qty > 0
+      )
       .map((it) => {
         const prod = inventory.find((p) => p.id === it.productId);
         return {
@@ -1811,7 +1839,6 @@ function SalesModule({
       return;
     }
 
-    // Dar de alta o actualizar cliente automáticamente en el directorio
     if (setCustomers) {
       const existingIdx = (customers || []).findIndex(
         (c) => c.name.toLowerCase() === cleanCustomer.toLowerCase()
@@ -1883,6 +1910,16 @@ function SalesModule({
       setSelectedOrder(nextOrder);
       notify(`Pedido ${order.id} marcado como Entregado y Pagado.`);
     }
+  };
+
+  const handleConfirmDeleteSale = () => {
+    if (!deleteSaleTarget) return;
+    setSales(sales.filter((s) => s.id !== deleteSaleTarget.id));
+    if (selectedOrder?.id === deleteSaleTarget.id) {
+      setSelectedOrder(null);
+    }
+    notify(`Orden de venta ${deleteSaleTarget.id} eliminada.`);
+    setDeleteSaleTarget(null);
   };
 
   const draftSubtotal = newItems.reduce(
@@ -1993,6 +2030,7 @@ function SalesModule({
                     <th className="py-3 px-4">Fecha</th>
                     <th className="py-3 px-4 text-right">Total c/IVA</th>
                     <th className="py-3 px-4 text-center">Estado</th>
+                    <th className="py-3 px-4 text-center">Eliminar</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -2036,6 +2074,19 @@ function SalesModule({
                             {order.status}
                           </span>
                         </td>
+                        <td
+                          className="py-3 px-4 text-center"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setDeleteSaleTarget(order)}
+                            title="Eliminar orden de venta"
+                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
                       </tr>
                     );
                   })}
@@ -2066,13 +2117,22 @@ function SalesModule({
                       Tel: {selectedOrder.contact || 'N/A'} • Fecha: {selectedOrder.date}
                     </p>
                   </div>
-                  <button
-                    onClick={() => window.print()}
-                    title="Imprimir Nota de Venta"
-                    className="p-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700"
-                  >
-                    <Printer className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => window.print()}
+                      title="Imprimir Nota de Venta"
+                      className="p-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700"
+                    >
+                      <Printer className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => setDeleteSaleTarget(selectedOrder)}
+                      title="Eliminar Pedido"
+                      className="p-2 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-2">
@@ -2248,7 +2308,9 @@ function SalesModule({
                               {p.name} (Disp: {p.stock})
                             </option>
                           ))}
-                          <option value="CUSTOM">+ Escribir modelo / artículo libre...</option>
+                          <option value="CUSTOM">
+                            + Escribir modelo / artículo libre...
+                          </option>
                         </select>
                         <input
                           type="number"
@@ -2338,12 +2400,39 @@ function SalesModule({
           </div>
         </div>
       )}
+
+      {deleteSaleTarget && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl border border-gray-100">
+            <h3 className="text-base font-bold text-gray-900 mb-2">
+              ¿Eliminar orden de venta {deleteSaleTarget.id}?
+            </h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Se eliminará este pedido de <strong>{deleteSaleTarget.customer}</strong> del registro de ventas.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setDeleteSaleTarget(null)}
+                className="px-3.5 py-2 text-xs font-semibold bg-gray-100 rounded-lg"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleConfirmDeleteSale}
+                className="px-3.5 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg"
+              >
+                Sí, eliminar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 // ============================================================================
-// MÓDULO 3: COMPRAS (PROVEEDORES DE INSUMOS, MATERIALES NUEVOS Y ENTRADA AL ALMACÉN)
+// MÓDULO 3: COMPRAS (INSUMOS ALMACÉN, GASTOS/SERVICIOS SIN INVENTARIO Y PROVEEDORES)
 // ============================================================================
 function PurchasesModule({
   purchases,
@@ -2352,6 +2441,8 @@ function PurchasesModule({
   setInventory,
   suppliers,
   setSuppliers,
+  expenses,
+  setExpenses,
   notify
 }) {
   const [showModal, setShowModal] = useState(false);
@@ -2359,6 +2450,18 @@ function PurchasesModule({
   const [supplier, setSupplier] = useState('');
   const [supplierContact, setSupplierContact] = useState('');
   const [poItems, setPoItems] = useState([]);
+  const [deletePoTarget, setDeletePoTarget] = useState(null);
+
+  const [showExpenseModal, setShowExpenseModal] = useState(false);
+  const [deleteExpenseTarget, setDeleteExpenseTarget] = useState(null);
+  const [expenseForm, setExpenseForm] = useState({
+    category: 'Servicios (Luz, Agua, Internet, Gas)',
+    supplier: '',
+    description: '',
+    amount: 0,
+    date: new Date().toISOString().slice(0, 10),
+    paymentMethod: 'Efectivo / Caja'
+  });
 
   const handleOpenPO = (presetSupplierName = '', presetContact = '') => {
     const first = inventory[0];
@@ -2439,24 +2542,32 @@ function PurchasesModule({
     if (!cleanSupplier) return;
 
     const validItems = poItems
-      .filter((it) => (it.productId !== 'NEW_ITEM' || (it.customName || '').trim()) && it.qty > 0)
+      .filter(
+        (it) =>
+          (it.productId !== 'NEW_ITEM' || (it.customName || '').trim()) &&
+          it.qty > 0
+      )
       .map((it) => {
         const prod = inventory.find((p) => p.id === it.productId);
         return {
           productId: it.productId,
           productName: prod ? prod.name : it.customName.trim(),
-          category: prod ? prod.category : it.category || 'Materia Prima / Insumo',
+          category: prod
+            ? prod.category
+            : it.category || 'Materia Prima / Insumo',
           qty: Number(it.qty),
           unitCost: Number(it.unitCost)
         };
       });
 
     if (validItems.length === 0) {
-      notify('Agrega al menos un material/producto con su cantidad y costo.', 'error');
+      notify(
+        'Agrega al menos un material/producto con su cantidad y costo.',
+        'error'
+      );
       return;
     }
 
-    // Dar de alta o actualizar proveedor automáticamente en el directorio
     if (setSuppliers) {
       const existingIdx = (suppliers || []).findIndex(
         (s) => s.name.toLowerCase() === cleanSupplier.toLowerCase()
@@ -2464,7 +2575,10 @@ function PurchasesModule({
       if (existingIdx >= 0) {
         if (supplierContact.trim()) {
           const copy = [...suppliers];
-          copy[existingIdx] = { ...copy[existingIdx], contact: supplierContact.trim() };
+          copy[existingIdx] = {
+            ...copy[existingIdx],
+            contact: supplierContact.trim()
+          };
           setSuppliers(copy);
         }
       } else {
@@ -2512,7 +2626,6 @@ function PurchasesModule({
           cost: line.unitCost > 0 ? line.unitCost : nextInventory[existingIdx].cost
         };
       } else if (line.productName) {
-        // Si el material era nuevo, se crea automáticamente en el Inventario
         nextInventory.unshift({
           id: `INS-${Date.now()}-${Math.floor(Math.random() * 100)}`,
           sku: `MAT-${String(nextInventory.length + 1).padStart(3, '0')}`,
@@ -2535,20 +2648,91 @@ function PurchasesModule({
     notify(`Mercancía de ${po.id} ingresada al inventario.`);
   };
 
+  const handleConfirmDeletePO = () => {
+    if (!deletePoTarget) return;
+    setPurchases(purchases.filter((p) => p.id !== deletePoTarget.id));
+    notify(`Orden de compra ${deletePoTarget.id} eliminada.`);
+    setDeletePoTarget(null);
+  };
+
+  const openNewExpenseModal = () => {
+    setExpenseForm({
+      category: 'Servicios (Luz, Agua, Internet, Gas)',
+      supplier: '',
+      description: '',
+      amount: 0,
+      date: new Date().toISOString().slice(0, 10),
+      paymentMethod: 'Efectivo / Caja'
+    });
+    setShowExpenseModal(true);
+  };
+
+  const handleSaveExpense = (e) => {
+    e.preventDefault();
+    const numericAmount = Number(expenseForm.amount);
+    if (!expenseForm.description.trim() || numericAmount <= 0) return;
+
+    const cleanSup = expenseForm.supplier.trim();
+    if (cleanSup && setSuppliers) {
+      const exists = (suppliers || []).some(
+        (s) => s.name.toLowerCase() === cleanSup.toLowerCase()
+      );
+      if (!exists) {
+        setSuppliers([
+          {
+            id: `PROV-${String((suppliers || []).length + 1).padStart(2, '0')}`,
+            name: cleanSup,
+            contact: ''
+          },
+          ...(suppliers || [])
+        ]);
+      }
+    }
+
+    const id = `GAS-${String((expenses || []).length + 1).padStart(3, '0')}`;
+    const created = {
+      id,
+      category: expenseForm.category,
+      supplier: cleanSup || 'Gasto General',
+      description: expenseForm.description.trim(),
+      amount: numericAmount,
+      date: expenseForm.date,
+      paymentMethod: expenseForm.paymentMethod
+    };
+    setExpenses([created, ...(expenses || [])]);
+    setShowExpenseModal(false);
+    setViewSection('gastos');
+    notify(`Gasto ${id} registrado (no afecta inventario).`);
+  };
+
+  const handleConfirmDeleteExpense = () => {
+    if (!deleteExpenseTarget) return;
+    setExpenses(
+      (expenses || []).filter((ex) => ex.id !== deleteExpenseTarget.id)
+    );
+    notify(`Gasto ${deleteExpenseTarget.id} eliminado.`);
+    setDeleteExpenseTarget(null);
+  };
+
   const draftPoSubtotal = poItems.reduce(
     (sum, it) => sum + (Number(it.qty) || 0) * (Number(it.unitCost) || 0),
     0
   );
 
+  const totalExpensesSum = (expenses || []).reduce(
+    (sum, ex) => sum + Number(ex.amount || 0),
+    0
+  );
+
   return (
     <div className="space-y-5">
-      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
-            Compras, Materiales y Proveedores — Leyenda Hats
+            Compras, Gastos y Proveedores — Leyenda Hats
           </h1>
           <p className="text-xs text-gray-500">
-            Registra proveedor, material (existente o nuevo), cantidad y costo; los proveedores se guardan solos.
+            Compra insumos para almacén o registra gastos/consumibles/servicios sin afectar inventario.
           </p>
         </div>
 
@@ -2562,7 +2746,17 @@ function PurchasesModule({
                   : 'text-gray-600 hover:text-gray-900'
               }`}
             >
-              Órdenes ({purchases.length})
+              Compras Almacén ({purchases.length})
+            </button>
+            <button
+              onClick={() => setViewSection('gastos')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
+                viewSection === 'gastos'
+                  ? 'bg-amber-600 text-white'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Gastos y Servicios ({(expenses || []).length})
             </button>
             <button
               onClick={() => setViewSection('proveedores')}
@@ -2572,19 +2766,114 @@ function PurchasesModule({
                   : 'text-gray-600 hover:text-gray-900'
               }`}
             >
-              Proveedores Guardados ({(suppliers || []).length})
+              Proveedores ({(suppliers || []).length})
             </button>
           </div>
 
           <button
-            onClick={() => handleOpenPO()}
-            className="bg-[#714B67] hover:bg-[#5c3c53] text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
+            onClick={openNewExpenseModal}
+            className="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm"
           >
             <Plus className="w-4 h-4" />
-            <span>Nueva Orden de Compra</span>
+            <span>Registrar Gasto / Servicio</span>
+          </button>
+
+          <button
+            onClick={() => handleOpenPO()}
+            className="bg-[#714B67] hover:bg-[#5c3c53] text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nueva Orden Almacén</span>
           </button>
         </div>
       </div>
+
+      {viewSection === 'gastos' && (
+        <div className="space-y-4">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold uppercase text-amber-900">
+                Gastos Operativos, Consumibles y Servicios (Sin Inventario)
+              </p>
+              <p className="text-xs text-amber-800">
+                Luz, gas, internet, paquetería, papelería, limpieza o consumibles que no entran a stock de sombreros.
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="text-xs text-amber-800 block">
+                Total Gastos Registrados:
+              </span>
+              <span className="text-xl font-extrabold text-amber-950">
+                {formatMXN(totalExpensesSum)}
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
+                    <th className="py-3 px-4">Folio / Fecha</th>
+                    <th className="py-3 px-4">Categoría</th>
+                    <th className="py-3 px-4">Concepto / Consumible</th>
+                    <th className="py-3 px-4">Proveedor / Pago</th>
+                    <th className="py-3 px-4 text-right">Monto</th>
+                    <th className="py-3 px-4 text-center">Eliminar</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {(expenses || []).length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan="6"
+                        className="py-8 text-center text-gray-400 text-sm"
+                      >
+                        Aún no hay gastos ni servicios registrados. Usa el botón "Registrar Gasto / Servicio".
+                      </td>
+                    </tr>
+                  ) : (
+                    (expenses || []).map((ex) => (
+                      <tr key={ex.id} className="hover:bg-gray-50">
+                        <td className="py-3 px-4">
+                          <span className="font-bold text-amber-700 block text-xs">
+                            {ex.id}
+                          </span>
+                          <span className="text-xs text-gray-500">{ex.date}</span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="text-xs font-semibold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full">
+                            {ex.category}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-bold text-gray-900">
+                          {ex.description}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-gray-600">
+                          {ex.supplier} •{' '}
+                          <span className="font-medium">{ex.paymentMethod}</span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-extrabold text-gray-900">
+                          {formatMXN(ex.amount)}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <button
+                            onClick={() => setDeleteExpenseTarget(ex)}
+                            title="Eliminar gasto"
+                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       {viewSection === 'proveedores' && (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
@@ -2605,8 +2894,12 @@ function PurchasesModule({
                   ).length;
                   return (
                     <tr key={sup.id} className="hover:bg-gray-50">
-                      <td className="py-3 px-4 font-bold text-gray-900">{sup.name}</td>
-                      <td className="py-3 px-4 text-gray-600">{sup.contact || 'Sin teléfono'}</td>
+                      <td className="py-3 px-4 font-bold text-gray-900">
+                        {sup.name}
+                      </td>
+                      <td className="py-3 px-4 text-gray-600">
+                        {sup.contact || 'Sin teléfono'}
+                      </td>
                       <td className="py-3 px-4 text-center font-semibold text-[#714B67]">
                         {poCount}
                       </td>
@@ -2642,16 +2935,28 @@ function PurchasesModule({
               >
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="font-bold text-sm text-[#714B67]">{po.id}</span>
-                    <span
-                      className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                        po.status === 'Recibido'
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {po.status}
+                    <span className="font-bold text-sm text-[#714B67]">
+                      {po.id}
                     </span>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                          po.status === 'Recibido'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {po.status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDeletePoTarget(po)}
+                        title="Eliminar orden de compra"
+                        className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                   <h3 className="font-extrabold text-gray-900 text-base">
                     {po.supplier}
@@ -2663,16 +2968,14 @@ function PurchasesModule({
                   <div className="space-y-1.5 border-t border-b py-2.5 text-xs">
                     {po.items.map((line, i) => {
                       const prod = inventory.find((p) => p.id === line.productId);
-                      const displayName = prod?.name || line.productName || 'Insumo';
+                      const displayName =
+                        prod?.name || line.productName || 'Material';
                       return (
                         <div key={i} className="flex justify-between">
                           <span className="text-gray-700">
-                            <strong>{line.qty}x</strong> {displayName}{' '}
-                            <span className="text-gray-400">
-                              ({formatMXN(line.unitCost)} c/u)
-                            </span>
+                            {line.qty} × {displayName}
                           </span>
-                          <span className="font-semibold text-gray-900">
+                          <span className="font-bold text-gray-900">
                             {formatMXN(line.qty * line.unitCost)}
                           </span>
                         </div>
@@ -2683,7 +2986,9 @@ function PurchasesModule({
 
                 <div className="flex items-center justify-between pt-1">
                   <div>
-                    <span className="text-xs text-gray-500 block">Total c/IVA:</span>
+                    <span className="text-xs text-gray-500 block">
+                      Total c/IVA:
+                    </span>
                     <span className="text-lg font-extrabold text-gray-900">
                       {formatMXN(total)}
                     </span>
@@ -2714,7 +3019,7 @@ function PurchasesModule({
           <div className="bg-white rounded-xl max-w-2xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 mb-4">
               <h3 className="text-lg font-bold text-gray-900">
-                Crear Orden de Compra a Proveedor
+                Crear Orden de Compra a Proveedor (Almacén)
               </h3>
               <button
                 onClick={() => setShowModal(false)}
@@ -2808,7 +3113,9 @@ function PurchasesModule({
                           type="number"
                           min="1"
                           value={line.qty}
-                          onChange={(e) => updatePoLine(idx, 'qty', e.target.value)}
+                          onChange={(e) =>
+                            updatePoLine(idx, 'qty', e.target.value)
+                          }
                           className="col-span-2 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-center bg-white"
                           placeholder="Cant."
                         />
@@ -2893,12 +3200,229 @@ function PurchasesModule({
           </div>
         </div>
       )}
+
+      {showExpenseModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b pb-3 mb-4">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">
+                  Registrar Gasto, Servicio o Consumible
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Se registra en egresos operativos sin alterar el inventario.
+                </p>
+              </div>
+              <button
+                onClick={() => setShowExpenseModal(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveExpense} className="space-y-4 text-sm">
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Tipo de Gasto / Categoría *
+                </label>
+                <select
+                  value={expenseForm.category}
+                  onChange={(e) =>
+                    setExpenseForm({ ...expenseForm, category: e.target.value })
+                  }
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                >
+                  <option value="Servicios (Luz, Agua, Internet, Gas)">
+                    Servicios (Luz, Agua, Internet, Gas)
+                  </option>
+                  <option value="Consumibles de Taller / Oficina">
+                    Consumibles de Taller / Oficina
+                  </option>
+                  <option value="Fletes y Paquetería">Fletes y Paquetería</option>
+                  <option value="Mantenimiento y Reparaciones">
+                    Mantenimiento y Reparaciones
+                  </option>
+                  <option value="Gasolina y Transporte">
+                    Gasolina y Transporte
+                  </option>
+                  <option value="Otros Gastos Generales">
+                    Otros Gastos Generales
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Concepto / Descripción del Gasto *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. Recibo CFE bimestral, cajas de cartón, etiquetas..."
+                  value={expenseForm.description}
+                  onChange={(e) =>
+                    setExpenseForm({ ...expenseForm, description: e.target.value })
+                  }
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Monto Total ($ MXN) *
+                  </label>
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    required
+                    value={expenseForm.amount}
+                    onChange={(e) =>
+                      setExpenseForm({ ...expenseForm, amount: e.target.value })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Fecha *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={expenseForm.date}
+                    onChange={(e) =>
+                      setExpenseForm({ ...expenseForm, date: e.target.value })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Proveedor / Comercio
+                  </label>
+                  <input
+                    type="text"
+                    list="saved-suppliers-list-exp"
+                    placeholder="Ej. CFE, Telmex, Papelería..."
+                    value={expenseForm.supplier}
+                    onChange={(e) =>
+                      setExpenseForm({ ...expenseForm, supplier: e.target.value })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  />
+                  <datalist id="saved-suppliers-list-exp">
+                    {(suppliers || []).map((s) => (
+                      <option key={s.id} value={s.name} />
+                    ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Forma de Pago
+                  </label>
+                  <select
+                    value={expenseForm.paymentMethod}
+                    onChange={(e) =>
+                      setExpenseForm({
+                        ...expenseForm,
+                        paymentMethod: e.target.value
+                      })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  >
+                    <option value="Efectivo / Caja">Efectivo / Caja</option>
+                    <option value="Transferencia">Transferencia</option>
+                    <option value="Tarjeta Empresa">Tarjeta Empresa</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setShowExpenseModal(false)}
+                  className="px-4 py-2 bg-gray-100 rounded-lg text-gray-700 font-medium"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-amber-600 text-white rounded-lg font-semibold"
+                >
+                  Guardar Gasto
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {deletePoTarget && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl border border-gray-100">
+            <h3 className="text-base font-bold text-gray-900 mb-2">
+              ¿Eliminar orden de compra {deletePoTarget.id}?
+            </h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Se eliminará esta orden de <strong>{deletePoTarget.supplier}</strong>.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setDeletePoTarget(null)}
+                className="px-3.5 py-2 text-xs font-semibold bg-gray-100 rounded-lg"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleConfirmDeletePO}
+                className="px-3.5 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg"
+              >
+                Sí, eliminar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteExpenseTarget && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl border border-gray-100">
+            <h3 className="text-base font-bold text-gray-900 mb-2">
+              ¿Eliminar gasto {deleteExpenseTarget.id}?
+            </h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Se eliminará "{deleteExpenseTarget.description}" por{' '}
+              <strong>{formatMXN(deleteExpenseTarget.amount)}</strong>.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setDeleteExpenseTarget(null)}
+                className="px-3.5 py-2 text-xs font-semibold bg-gray-100 rounded-lg"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleConfirmDeleteExpense}
+                className="px-3.5 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg"
+              >
+                Sí, eliminar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 // ============================================================================
-// MÓDULO 4: PERSONAL Y CATÁLOGO DE PUESTOS DE TALLER
+// MÓDULO 4: PERSONAL Y CATÁLOGO DE PUESTOS (ALTA, EDICIÓN Y BAJAS)
 // ============================================================================
 function EmployeesModule({
   employees,
@@ -2908,18 +3432,19 @@ function EmployeesModule({
   notify
 }) {
   const [subTab, setSubTab] = useState('empleados');
+
   const [showEmpModal, setShowEmpModal] = useState(false);
   const [editingEmp, setEditingEmp] = useState(null);
   const [deleteEmpTarget, setDeleteEmpTarget] = useState(null);
 
   const [empForm, setEmpForm] = useState({
     name: '',
-    positionId: jobPositions[0]?.id || '',
-    role: jobPositions[0]?.title || '',
-    department: jobPositions[0]?.department || 'Producción / Taller',
+    positionId: '',
+    role: 'Maestro Hormador y Prensado',
+    department: 'Producción / Taller',
     payType: 'Sueldo Fijo Semanal',
     rate: 2500,
-    hireDate: '2026-01-15',
+    hireDate: new Date().toISOString().slice(0, 10),
     phone: '',
     status: 'Activo'
   });
@@ -2931,20 +3456,20 @@ function EmployeesModule({
     title: '',
     department: 'Producción / Taller',
     defaultPayType: 'Sueldo Fijo Semanal',
-    defaultRate: 2500,
+    defaultRate: 2600,
     description: ''
   });
 
   const openNewEmpModal = () => {
-    const defaultPos = jobPositions[0];
     setEditingEmp(null);
+    const defaultPos = jobPositions[0];
     setEmpForm({
       name: '',
-      positionId: defaultPos?.id || '',
-      role: defaultPos?.title || '',
-      department: defaultPos?.department || 'Producción / Taller',
-      payType: defaultPos?.defaultPayType || 'Sueldo Fijo Semanal',
-      rate: defaultPos?.defaultRate || 2500,
+      positionId: defaultPos ? defaultPos.id : '',
+      role: defaultPos ? defaultPos.title : 'Hormador de Sombreros',
+      department: defaultPos ? defaultPos.department : 'Producción / Taller',
+      payType: defaultPos ? defaultPos.defaultPayType : 'Sueldo Fijo Semanal',
+      rate: defaultPos ? defaultPos.defaultRate : 2500,
       hireDate: new Date().toISOString().slice(0, 10),
       phone: '',
       status: 'Activo'
@@ -3776,7 +4301,10 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
             Registro de Asistencia — Leyenda Hats
           </h1>
           <p className="text-xs text-gray-500 capitalize">
-            Fecha seleccionada: <strong className="text-[#714B67]">{formatDateSpanish(selectedDate)}</strong>
+            Fecha seleccionada:{' '}
+            <strong className="text-[#714B67]">
+              {formatDateSpanish(selectedDate)}
+            </strong>
           </p>
         </div>
 
@@ -3843,13 +4371,17 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm">
-          <span className="text-xs font-bold text-emerald-700 uppercase">Presentes</span>
+          <span className="text-xs font-bold text-emerald-700 uppercase">
+            Presentes
+          </span>
           <p className="text-2xl font-extrabold text-gray-900 mt-1">
             {dailyStats.presentes} / {activeEmployees.length}
           </p>
         </div>
         <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm">
-          <span className="text-xs font-bold text-amber-600 uppercase">Retardos</span>
+          <span className="text-xs font-bold text-amber-600 uppercase">
+            Retardos
+          </span>
           <p className="text-2xl font-extrabold text-gray-900 mt-1">
             {dailyStats.retardos}
           </p>
@@ -3861,7 +4393,9 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
           </p>
         </div>
         <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm">
-          <span className="text-xs font-bold text-blue-600 uppercase">Permisos</span>
+          <span className="text-xs font-bold text-blue-600 uppercase">
+            Permisos
+          </span>
           <p className="text-2xl font-extrabold text-gray-900 mt-1">
             {dailyStats.permisos}
           </p>
@@ -3928,19 +4462,23 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
                           {[
                             {
                               label: 'Presente',
-                              activeClass: 'bg-emerald-600 text-white border-emerald-600'
+                              activeClass:
+                                'bg-emerald-600 text-white border-emerald-600'
                             },
                             {
                               label: 'Retardo',
-                              activeClass: 'bg-amber-500 text-white border-amber-500'
+                              activeClass:
+                                'bg-amber-500 text-white border-amber-500'
                             },
                             {
                               label: 'Falta',
-                              activeClass: 'bg-red-600 text-white border-red-600'
+                              activeClass:
+                                'bg-red-600 text-white border-red-600'
                             },
                             {
                               label: 'Permiso',
-                              activeClass: 'bg-blue-600 text-white border-blue-600'
+                              activeClass:
+                                'bg-blue-600 text-white border-blue-600'
                             }
                           ].map((btn) => {
                             const isActive = currentStatus === btn.label;
@@ -3988,7 +4526,9 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
                       {d.slice(5)}
                     </th>
                   ))}
-                  <th className="py-3 px-3 text-center text-emerald-700">Asist.</th>
+                  <th className="py-3 px-3 text-center text-emerald-700">
+                    Asist.
+                  </th>
                   <th className="py-3 px-3 text-center text-red-600">Faltas</th>
                 </tr>
               </thead>
@@ -4049,7 +4589,7 @@ function AttendanceModule({ attendance, setAttendance, employees, notify }) {
 }
 
 // ============================================================================
-// MÓDULO 6: NÓMINA SEMANAL (SUELDO + DESTAJO) Y CÁLCULO DE AGUINALDO (LFT MÉXICO)
+// MÓDULO 6: NÓMINA SEMANAL (ETIQUETA TÉRMICA) Y AGUINALDO (LFT MÉXICO)
 // ============================================================================
 function PayrollModule({
   payrolls,
@@ -4078,7 +4618,8 @@ function PayrollModule({
   const [aguinaldoReceiptModal, setAguinaldoReceiptModal] = useState(null);
 
   const currentPayroll =
-    payrolls.find((p) => p.id === selectedPayrollId) || payrolls[payrolls.length - 1];
+    payrolls.find((p) => p.id === selectedPayrollId) ||
+    payrolls[payrolls.length - 1];
 
   const toLocalISO = (d) => {
     const offset = d.getTimezoneOffset() * 60000;
@@ -4086,20 +4627,30 @@ function PayrollModule({
   };
 
   const getISOWeekNumber = (dateObj) => {
-    const d = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+    const d = new Date(
+      Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate())
+    );
     const dayNum = d.getUTCDay() || 7;
     d.setUTCDate(d.getUTCDate() + 4 - dayNum);
     const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-    return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
   };
 
   const buildPeriodLabel = (startStr, endStr) => {
     const s = new Date(`${startStr}T12:00:00`);
     const e = new Date(`${endStr}T12:00:00`);
-    if (isNaN(s.getTime()) || isNaN(e.getTime())) return `${startStr} al ${endStr}`;
+    if (isNaN(s.getTime()) || isNaN(e.getTime()))
+      return `${startStr} al ${endStr}`;
     const wk = getISOWeekNumber(s);
-    const sFmt = s.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' });
-    const eFmt = e.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+    const sFmt = s.toLocaleDateString('es-MX', {
+      day: '2-digit',
+      month: 'short'
+    });
+    const eFmt = e.toLocaleDateString('es-MX', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
     return `Semana ${wk} (${sFmt} al ${eFmt})`;
   };
 
@@ -4114,7 +4665,6 @@ function PayrollModule({
       startDate.setDate(startDate.getDate() + diffToMonday);
     }
     const endDate = new Date(startDate);
-    // Semana laboral estándar de Lunes a Sábado (6 días, pago el Sábado)
     endDate.setDate(startDate.getDate() + 5);
 
     const startStr = toLocalISO(startDate);
@@ -4139,18 +4689,24 @@ function PayrollModule({
     const sObj = new Date(`${weekStartInput}T12:00:00`);
     const wkNum = getISOWeekNumber(sObj);
     const yearNum = sObj.getFullYear();
-    const newId = `NOM-${yearNum}-W${String(wkNum).padStart(2, '0')}-${String(Date.now()).slice(-2)}`;
+    const newId = `NOM-${yearNum}-W${String(wkNum).padStart(2, '0')}-${String(
+      Date.now()
+    ).slice(-2)}`;
     const activeEmps = employees.filter((emp) => emp.status === 'Activo');
 
     const newPayroll = {
       id: newId,
       startDate: weekStartInput,
       endDate: weekEndInput,
-      period: weekLabelInput.trim() || buildPeriodLabel(weekStartInput, weekEndInput),
+      period:
+        weekLabelInput.trim() || buildPeriodLabel(weekStartInput, weekEndInput),
       status: 'Borrador',
       entries: activeEmps.map((emp) => {
         const rangeAtt = attendance.filter(
-          (a) => a.employeeId === emp.id && a.date >= weekStartInput && a.date <= weekEndInput
+          (a) =>
+            a.employeeId === emp.id &&
+            a.date >= weekStartInput &&
+            a.date <= weekEndInput
         );
         const attended = rangeAtt.filter(
           (a) => a.status === 'Presente' || a.status === 'Retardo'
@@ -4190,7 +4746,9 @@ function PayrollModule({
     setPayrolls([...payrolls, newPayroll]);
     setSelectedPayrollId(newId);
     setShowNewWeekModal(false);
-    notify(`Nómina "${newPayroll.period}" creada con el total de préstamos acumulados.`);
+    notify(
+      `Nómina "${newPayroll.period}" creada con el total de préstamos acumulados.`
+    );
   };
 
   const handleConfirmDeletePayroll = () => {
@@ -4245,8 +4803,9 @@ function PayrollModule({
               6,
               Math.max(
                 0,
-                empAtt.filter((a) => a.status === 'Presente' || a.status === 'Retardo')
-                  .length
+                empAtt.filter(
+                  (a) => a.status === 'Presente' || a.status === 'Retardo'
+                ).length
               )
             );
 
@@ -4293,12 +4852,16 @@ function PayrollModule({
           emp.payType === 'Destajo / Pieza'
             ? emp.rate * entry.unitsWorked
             : (emp.rate / 6) * entry.unitsWorked;
-        const netPay = baseAmount + (entry.bonus || 0) - (entry.deductions || 0);
+        const netPay =
+          baseAmount + (entry.bonus || 0) - (entry.deductions || 0);
 
         const empAtt = attendance.filter((a) => {
           if (a.employeeId !== emp.id) return false;
           if (currentPayroll.startDate && currentPayroll.endDate) {
-            return a.date >= currentPayroll.startDate && a.date <= currentPayroll.endDate;
+            return (
+              a.date >= currentPayroll.startDate &&
+              a.date <= currentPayroll.endDate
+            );
           }
           return true;
         });
@@ -4369,7 +4932,9 @@ function PayrollModule({
         p.id === currentPayroll.id ? { ...p, status: 'Pagada' } : p
       )
     );
-    notify(`Nómina ${currentPayroll.period} aprobada y abonos de préstamos descontados.`);
+    notify(
+      `Nómina ${currentPayroll.period} aprobada y abonos de préstamos descontados.`
+    );
   };
 
   const aguinaldoRows = useMemo(() => {
@@ -4387,7 +4952,9 @@ function PayrollModule({
             ? emp.rate / 7
             : (emp.rate * 45) / 7;
 
-        const hire = new Date(`${emp.hireDate || `${aguinaldoYear}-01-01`}T00:00:00`);
+        const hire = new Date(
+          `${emp.hireDate || `${aguinaldoYear}-01-01`}T00:00:00`
+        );
         let autoDaysWorked = 365;
         if (hire > yearEnd) {
           autoDaysWorked = 0;
@@ -4444,7 +5011,7 @@ function PayrollModule({
             Nómina Semanal y Aguinaldo — Leyenda Hats
           </h1>
           <p className="text-xs text-gray-500">
-            Pago semanal por sueldo fijo o destajo y cálculo proporcional de aguinaldo anual (LFT).
+            Pago semanal con etiqueta térmica para sobre de raya y cálculo proporcional de aguinaldo (LFT).
           </p>
         </div>
 
@@ -4592,7 +5159,7 @@ function PayrollModule({
                       <th className="py-3 px-4 text-right">Bono (+)</th>
                       <th className="py-3 px-4 text-right">Deducción (-)</th>
                       <th className="py-3 px-4 text-right">Neto a Pagar</th>
-                      <th className="py-3 px-4 text-center">Recibo</th>
+                      <th className="py-3 px-4 text-center">Etiqueta</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -4633,9 +5200,9 @@ function PayrollModule({
                                   e.target.value
                                 )
                               }
-                              className="w-16 border border-gray-300 rounded px-2 py-1 text-center font-semibold disabled:bg-gray-100"
+                              className="w-16 border border-gray-300 rounded px-2 py-1 text-center text-xs font-bold disabled:bg-gray-100"
                             />
-                            <span className="text-[11px] text-gray-400 block">
+                            <span className="block text-[10px] text-gray-400 mt-0.5">
                               {row.emp.payType === 'Destajo / Pieza'
                                 ? 'sombreros'
                                 : 'días'}
@@ -4657,7 +5224,7 @@ function PayrollModule({
                                   e.target.value
                                 )
                               }
-                              className="w-20 border border-gray-300 rounded px-2 py-1 text-right text-emerald-700 font-semibold disabled:bg-gray-100"
+                              className="w-20 border border-gray-300 rounded px-2 py-1 text-right text-xs disabled:bg-gray-100"
                             />
                           </td>
                           <td className="py-3 px-4 text-right">
@@ -4673,11 +5240,11 @@ function PayrollModule({
                                   e.target.value
                                 )
                               }
-                              className="w-20 border border-gray-300 rounded px-2 py-1 text-right text-red-600 font-semibold disabled:bg-gray-100"
+                              className="w-20 border border-gray-300 rounded px-2 py-1 text-right text-xs disabled:bg-gray-100"
                             />
                             {row.loanDeduction > 0 && (
-                              <span className="text-[10px] text-amber-700 font-semibold block mt-0.5">
-                                Incluye {formatMXN(row.loanDeduction)} préstamo
+                              <span className="block text-[10px] font-semibold text-amber-700 mt-0.5">
+                                Préstamo: {formatMXN(row.loanDeduction)}
                               </span>
                             )}
                           </td>
@@ -4690,15 +5257,13 @@ function PayrollModule({
                                 setReceiptModal({
                                   ...row,
                                   period: currentPayroll.period,
-                                  endDate: currentPayroll.endDate,
-                                  status: currentPayroll.status
+                                  endDate: currentPayroll.endDate
                                 })
                               }
-                              className="px-2.5 py-1.5 text-xs font-bold text-[#714B67] bg-purple-50 hover:bg-[#714B67] hover:text-white rounded-lg inline-flex items-center gap-1 transition-colors"
-                              title="Imprimir Etiqueta Térmica de Pago"
+                              title="Imprimir Etiqueta Térmica"
+                              className="p-1.5 text-gray-500 hover:text-[#714B67] rounded hover:bg-gray-100"
                             >
-                              <Printer className="w-3.5 h-3.5" />
-                              <span>Etiqueta</span>
+                              <Printer className="w-4 h-4" />
                             </button>
                           </td>
                         </tr>
@@ -4715,37 +5280,39 @@ function PayrollModule({
       {payrollTab === 'aguinaldo' && (
         <div className="space-y-4">
           <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="font-bold text-gray-900 text-base">
-                Proyección y Recibos de Aguinaldo Anual — Leyenda Hats
-              </h2>
-              <p className="text-xs text-gray-500">
-                Cálculo automático conforme a la Ley Federal del Trabajo (mínimo 15 días de salario diario o parte proporcional según fecha de ingreso).
-              </p>
+            <div className="flex items-center gap-3">
+              <label className="text-xs font-bold uppercase text-gray-500">
+                Ejercicio Fiscal:
+              </label>
+              <select
+                value={aguinaldoYear}
+                onChange={(e) => setAguinaldoYear(Number(e.target.value))}
+                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm font-bold text-gray-800 bg-gray-50"
+              >
+                {[2025, 2026, 2027].map((yr) => (
+                  <option key={yr} value={yr}>
+                    Año {yr}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2">
-                <label className="text-xs font-bold text-gray-600">Ejercicio:</label>
-                <select
-                  value={aguinaldoYear}
-                  onChange={(e) => setAguinaldoYear(Number(e.target.value))}
-                  className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm font-bold bg-gray-50"
-                >
-                  <option value={2025}>2025</option>
-                  <option value={2026}>2026</option>
-                  <option value={2027}>2027</option>
-                </select>
-              </div>
-
-              <div className="bg-purple-50 border border-purple-200 px-3.5 py-2 rounded-lg text-right">
-                <span className="text-[11px] font-bold text-[#714B67] block">
-                  Total Aguinaldos {aguinaldoYear}
+            <div className="flex items-center gap-4">
+              <div className="text-right">
+                <span className="text-xs text-gray-500 block">
+                  Reserva Total Aguinaldos {aguinaldoYear}:
                 </span>
-                <span className="text-base font-extrabold text-gray-900">
+                <span className="text-xl font-extrabold text-[#714B67]">
                   {formatMXN(totalAguinaldoPayout)}
                 </span>
               </div>
+              <button
+                onClick={() => window.print()}
+                className="bg-[#714B67] hover:bg-[#5c3c53] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Imprimir Relación</span>
+              </button>
             </div>
           </div>
 
@@ -4754,10 +5321,11 @@ function PayrollModule({
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
-                    <th className="py-3 px-4">Trabajador / Ingreso</th>
-                    <th className="py-3 px-4 text-right">Salario Diario ($)</th>
-                    <th className="py-3 px-4 text-center">Días Laborados</th>
-                    <th className="py-3 px-4 text-center">Días Ley (LFT)</th>
+                    <th className="py-3 px-4">Trabajador</th>
+                    <th className="py-3 px-4">Fecha Ingreso</th>
+                    <th className="py-3 px-4 text-right">Salario Diario</th>
+                    <th className="py-3 px-4 text-center">Días Año</th>
+                    <th className="py-3 px-4 text-center">Días Ley</th>
                     <th className="py-3 px-4 text-center">Proporcional</th>
                     <th className="py-3 px-4 text-right">Aguinaldo Neto</th>
                     <th className="py-3 px-4 text-center">Recibo</th>
@@ -4767,17 +5335,20 @@ function PayrollModule({
                   {aguinaldoRows.map((row) => (
                     <tr key={row.emp.id} className="hover:bg-gray-50">
                       <td className="py-3 px-4">
-                        <p className="font-bold text-gray-900">{row.emp.name}</p>
-                        <p className="text-xs text-gray-500">
-                          {row.emp.role} • Ingreso: {row.emp.hireDate || `${aguinaldoYear}-01-01`}
+                        <p className="font-bold text-gray-900">
+                          {row.emp.name}
                         </p>
+                        <p className="text-xs text-gray-500">{row.emp.role}</p>
+                      </td>
+                      <td className="py-3 px-4 text-xs text-gray-600">
+                        {row.emp.hireDate || `${aguinaldoYear}-01-01`}
                       </td>
                       <td className="py-3 px-4 text-right">
                         <input
                           type="number"
                           min="0"
                           step="0.01"
-                          value={Number(row.dailySalary.toFixed(2))}
+                          value={Math.round(row.dailySalary * 100) / 100}
                           onChange={(e) =>
                             updateAguinaldoField(
                               row.emp.id,
@@ -4785,14 +5356,14 @@ function PayrollModule({
                               e.target.value
                             )
                           }
-                          className="w-24 border border-gray-300 rounded px-2 py-1 text-right font-semibold"
+                          className="w-24 border border-gray-300 rounded px-2 py-1 text-right text-xs font-semibold"
                         />
                       </td>
                       <td className="py-3 px-4 text-center">
                         <input
                           type="number"
                           min="0"
-                          max="366"
+                          max="365"
                           value={row.daysWorked}
                           onChange={(e) =>
                             updateAguinaldoField(
@@ -4801,7 +5372,7 @@ function PayrollModule({
                               e.target.value
                             )
                           }
-                          className="w-16 border border-gray-300 rounded px-2 py-1 text-center font-semibold"
+                          className="w-16 border border-gray-300 rounded px-2 py-1 text-center text-xs font-bold"
                         />
                       </td>
                       <td className="py-3 px-4 text-center">
@@ -4817,13 +5388,13 @@ function PayrollModule({
                               e.target.value
                             )
                           }
-                          className="w-16 border border-gray-300 rounded px-2 py-1 text-center font-semibold"
+                          className="w-14 border border-gray-300 rounded px-2 py-1 text-center text-xs font-bold"
                         />
                       </td>
-                      <td className="py-3 px-4 text-center font-semibold text-gray-700">
+                      <td className="py-3 px-4 text-center text-xs font-bold text-[#714B67]">
                         {row.proportionalDays.toFixed(2)} días
                       </td>
-                      <td className="py-3 px-4 text-right font-extrabold text-[#2E8540]">
+                      <td className="py-3 px-4 text-right font-extrabold text-[#2E8540] text-base">
                         {formatMXN(row.aguinaldoAmount)}
                       </td>
                       <td className="py-3 px-4 text-center">
@@ -4834,8 +5405,8 @@ function PayrollModule({
                               year: aguinaldoYear
                             })
                           }
-                          className="p-1.5 text-gray-500 hover:text-[#714B67] rounded hover:bg-gray-100"
                           title="Imprimir Recibo de Aguinaldo"
+                          className="p-1.5 text-gray-500 hover:text-[#714B67] rounded hover:bg-gray-100"
                         >
                           <Printer className="w-4 h-4" />
                         </button>
@@ -4849,178 +5420,178 @@ function PayrollModule({
         </div>
       )}
 
-      {receiptModal && (() => {
-        const sueldoConBonos =
-          (receiptModal.baseAmount || 0) + (receiptModal.bonus || 0);
-        const prestamosVal = receiptModal.loanDeduction || 0;
-        const faltasVal =
-          receiptModal.absenceDeduction !== undefined
-            ? receiptModal.absenceDeduction
-            : Math.max(0, (receiptModal.deductions || 0) - prestamosVal);
+      {receiptModal &&
+        (() => {
+          const sueldoConBonos =
+            (receiptModal.baseAmount || 0) + (receiptModal.bonus || 0);
+          const prestamosVal = receiptModal.loanDeduction || 0;
+          const faltasVal =
+            receiptModal.absenceDeduction !== undefined
+              ? receiptModal.absenceDeduction
+              : Math.max(0, (receiptModal.deductions || 0) - prestamosVal);
 
-        const formatPayDateEs = (isoDate) => {
-          if (!isoDate) return receiptModal.period;
-          const d = new Date(`${isoDate}T12:00:00`);
-          if (isNaN(d.getTime())) return isoDate;
-          const day = String(d.getDate()).padStart(2, '0');
-          const month = d
-            .toLocaleDateString('es-MX', { month: 'long' })
-            .toUpperCase();
-          const year = d.getFullYear();
-          return `${day}-${month}-${year}`;
-        };
+          const formatPayDateEs = (isoDate) => {
+            if (!isoDate) return receiptModal.period;
+            const d = new Date(`${isoDate}T12:00:00`);
+            if (isNaN(d.getTime())) return isoDate;
+            const day = String(d.getDate()).padStart(2, '0');
+            const month = d
+              .toLocaleDateString('es-MX', { month: 'long' })
+              .toUpperCase();
+            const year = d.getFullYear();
+            return `${day}-${month}-${year}`;
+          };
 
-        const isSmallLabel = labelSize === '76x51';
+          const isSmallLabel = labelSize === '76x51';
 
-        return (
-          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-            <style>{`
-              @media print {
-                body * { visibility: hidden !important; }
-                #thermal-payroll-label, #thermal-payroll-label * {
-                  visibility: visible !important;
+          return (
+            <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+              <style>{`
+                @media print {
+                  body * { visibility: hidden !important; }
+                  #thermal-payroll-label, #thermal-payroll-label * {
+                    visibility: visible !important;
+                  }
+                  #thermal-payroll-label {
+                    position: fixed !important;
+                    left: 0 !important;
+                    top: 0 !important;
+                    width: ${isSmallLabel ? '76mm' : '100mm'} !important;
+                    height: ${isSmallLabel ? '51mm' : '50mm'} !important;
+                    margin: 0 !important;
+                    padding: ${isSmallLabel ? '2.5mm 3mm' : '3mm 4mm'} !important;
+                    border: none !important;
+                    box-shadow: none !important;
+                    background: #ffffff !important;
+                  }
                 }
-                #thermal-payroll-label {
-                  position: fixed !important;
-                  left: 0 !important;
-                  top: 0 !important;
-                  width: ${isSmallLabel ? '76mm' : '100mm'} !important;
-                  height: ${isSmallLabel ? '51mm' : '50mm'} !important;
-                  margin: 0 !important;
-                  padding: ${isSmallLabel ? '2.5mm 3mm' : '3mm 4mm'} !important;
-                  border: none !important;
-                  box-shadow: none !important;
-                  background: #ffffff !important;
-                }
-              }
-            `}</style>
+              `}</style>
 
-            <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-gray-200 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                <div>
-                  <h3 className="text-base font-extrabold text-gray-900">
-                    Etiqueta Térmica de Raya Semanal
-                  </h3>
-                  <p className="text-xs text-gray-500">
-                    Lista para impresora térmica y pegar en sobre de pago
-                  </p>
+              <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-gray-200 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                  <div>
+                    <h3 className="text-base font-extrabold text-gray-900">
+                      Etiqueta Térmica de Raya Semanal
+                    </h3>
+                    <p className="text-xs text-gray-500">
+                      Lista para impresora térmica y pegar en sobre de pago
+                    </p>
+                  </div>
+
+                  <div className="inline-flex bg-gray-100 p-1 rounded-lg border text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setLabelSize('100x50')}
+                      className={`px-2.5 py-1 rounded font-bold ${
+                        labelSize === '100x50'
+                          ? 'bg-[#714B67] text-white'
+                          : 'text-gray-600'
+                      }`}
+                    >
+                      4×2" (100×50 mm)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLabelSize('76x51')}
+                      className={`px-2.5 py-1 rounded font-bold ${
+                        labelSize === '76x51'
+                          ? 'bg-[#714B67] text-white'
+                          : 'text-gray-600'
+                      }`}
+                    >
+                      3×2" (76×51 mm)
+                    </button>
+                  </div>
                 </div>
 
-                <div className="inline-flex bg-gray-100 p-1 rounded-lg border text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setLabelSize('100x50')}
-                    className={`px-2.5 py-1 rounded font-bold ${
-                      labelSize === '100x50'
-                        ? 'bg-[#714B67] text-white'
-                        : 'text-gray-600'
-                    }`}
+                <div className="bg-gray-100 p-4 rounded-xl flex items-center justify-center border border-dashed border-gray-300">
+                  <div
+                    id="thermal-payroll-label"
+                    style={{
+                      width: isSmallLabel ? '76mm' : '100mm',
+                      minHeight: isSmallLabel ? '51mm' : '50mm'
+                    }}
+                    className="bg-white text-black border-2 border-black rounded-md px-3.5 py-2.5 shadow-sm flex flex-col justify-between font-mono select-none"
                   >
-                    4×2" (100×50 mm)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLabelSize('76x51')}
-                    className={`px-2.5 py-1 rounded font-bold ${
-                      labelSize === '76x51'
-                        ? 'bg-[#714B67] text-white'
-                        : 'text-gray-600'
-                    }`}
-                  >
-                    3×2" (76×51 mm)
-                  </button>
-                </div>
-              </div>
+                    <div className="flex items-center justify-between border-b border-black pb-1 mb-1">
+                      <div className="flex items-center gap-1.5">
+                        <LeyendaHatsLogo className="w-7 h-7" />
+                        <div className="leading-tight">
+                          <p className="text-[11px] font-black tracking-wider">
+                            LEYENDA HATS
+                          </p>
+                          <p className="text-[7px] font-bold tracking-widest">
+                            RECIBO DE RAYA
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[8px] font-bold border border-black px-1 py-0.5">
+                        {receiptModal.emp.payType === 'Destajo / Pieza'
+                          ? `${receiptModal.unitsWorked} PZAS`
+                          : `${receiptModal.unitsWorked} DÍAS`}
+                      </span>
+                    </div>
 
-              {/* VISTA PREVIA A ESCALA REAL DE LA ETIQUETA TÉRMICA */}
-              <div className="bg-gray-100 p-4 rounded-xl flex items-center justify-center border border-dashed border-gray-300">
-                <div
-                  id="thermal-payroll-label"
-                  style={{
-                    width: isSmallLabel ? '76mm' : '100mm',
-                    minHeight: isSmallLabel ? '51mm' : '50mm'
-                  }}
-                  className="bg-white text-black border-2 border-black rounded-md px-3.5 py-2.5 shadow-sm flex flex-col justify-between font-mono select-none"
-                >
-                  <div className="flex items-center justify-between border-b border-black pb-1 mb-1">
-                    <div className="flex items-center gap-1.5">
-                      <LeyendaHatsLogo className="w-7 h-7" />
-                      <div className="leading-tight">
-                        <p className="text-[11px] font-black tracking-wider">
-                          LEYENDA HATS
-                        </p>
-                        <p className="text-[7px] font-bold tracking-widest">
-                          RECIBO DE RAYA
-                        </p>
+                    <div className="space-y-0.5 text-[10.5px] leading-snug">
+                      <div className="flex justify-between gap-1">
+                        <span className="font-bold">TRABAJADOR:</span>
+                        <span className="font-black uppercase text-right truncate">
+                          {receiptModal.emp.name}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-1">
+                        <span className="font-bold">FECHA DE PAGO:</span>
+                        <span className="font-bold">
+                          {formatPayDateEs(receiptModal.endDate)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-1">
+                        <span className="font-bold">SUELDO:</span>
+                        <span className="font-bold">
+                          {formatMXN(sueldoConBonos)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-1">
+                        <span className="font-bold">PRÉSTAMOS:</span>
+                        <span className="font-bold">
+                          {formatMXN(prestamosVal)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-1">
+                        <span className="font-bold">FALTAS:</span>
+                        <span className="font-bold">
+                          {faltasVal > 0 ? formatMXN(faltasVal) : '$ 0.00'}
+                        </span>
                       </div>
                     </div>
-                    <span className="text-[8px] font-bold border border-black px-1 py-0.5">
-                      {receiptModal.emp.payType === 'Destajo / Pieza'
-                        ? `${receiptModal.unitsWorked} PZAS`
-                        : `${receiptModal.unitsWorked} DÍAS`}
-                    </span>
-                  </div>
 
-                  <div className="space-y-0.5 text-[10.5px] leading-snug">
-                    <div className="flex justify-between gap-1">
-                      <span className="font-bold">TRABAJADOR:</span>
-                      <span className="font-black uppercase text-right truncate">
-                        {receiptModal.emp.name}
+                    <div className="border-t-2 border-black pt-1 mt-1 flex justify-between items-center text-[12px]">
+                      <span className="font-black">TOTAL PAGADO:</span>
+                      <span className="font-black text-[13px]">
+                        {formatMXN(receiptModal.netPay)}
                       </span>
                     </div>
-                    <div className="flex justify-between gap-1">
-                      <span className="font-bold">FECHA DE PAGO:</span>
-                      <span className="font-bold">
-                        {formatPayDateEs(receiptModal.endDate)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-1">
-                      <span className="font-bold">SUELDO:</span>
-                      <span className="font-bold">
-                        {formatMXN(sueldoConBonos)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-1">
-                      <span className="font-bold">PRÉSTAMOS:</span>
-                      <span className="font-bold">
-                        {formatMXN(prestamosVal)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-1">
-                      <span className="font-bold">FALTAS:</span>
-                      <span className="font-bold">
-                        {faltasVal > 0 ? formatMXN(faltasVal) : '$ 0.00'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="border-t-2 border-black pt-1 mt-1 flex justify-between items-center text-[12px]">
-                    <span className="font-black">TOTAL PAGADO:</span>
-                    <span className="font-black text-[13px]">
-                      {formatMXN(receiptModal.netPay)}
-                    </span>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  onClick={() => window.print()}
-                  className="px-4 py-2 bg-[#714B67] hover:bg-[#5c3c53] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow"
-                >
-                  <Printer className="w-4 h-4" /> Imprimir Etiqueta
-                </button>
-                <button
-                  onClick={() => setReceiptModal(null)}
-                  className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-bold"
-                >
-                  Cerrar
-                </button>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    onClick={() => window.print()}
+                    className="px-4 py-2 bg-[#714B67] hover:bg-[#5c3c53] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow"
+                  >
+                    <Printer className="w-4 h-4" /> Imprimir Etiqueta
+                  </button>
+                  <button
+                    onClick={() => setReceiptModal(null)}
+                    className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-bold"
+                  >
+                    Cerrar
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
 
       {showNewWeekModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
@@ -5065,7 +5636,9 @@ function PayrollModule({
                     type="date"
                     required
                     value={weekEndInput}
-                    onChange={(e) => handleWeekDatesChange(weekStartInput, e.target.value)}
+                    onChange={(e) =>
+                      handleWeekDatesChange(weekStartInput, e.target.value)
+                    }
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   />
                 </div>
@@ -5083,7 +5656,7 @@ function PayrollModule({
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 font-medium"
                 />
                 <p className="text-[11px] text-gray-500 mt-1">
-                  Se tomarán automáticamente las asistencias y faltas registradas entre estas dos fechas.
+                  Se tomarán automáticamente las asistencias, faltas y préstamos acumulados.
                 </p>
               </div>
 
@@ -5183,11 +5756,15 @@ function PayrollModule({
               </div>
               <div className="flex justify-between">
                 <span>Días de Aguinaldo Proporcional:</span>
-                <span>{aguinaldoReceiptModal.proportionalDays.toFixed(2)} días</span>
+                <span>
+                  {aguinaldoReceiptModal.proportionalDays.toFixed(2)} días
+                </span>
               </div>
               <div className="flex justify-between font-extrabold text-base text-[#2E8540] border-t pt-2 mt-1">
                 <span>Total Aguinaldo a Pagar:</span>
-                <span>{formatMXN(aguinaldoReceiptModal.aguinaldoAmount)}</span>
+                <span>
+                  {formatMXN(aguinaldoReceiptModal.aguinaldoAmount)}
+                </span>
               </div>
             </div>
 
@@ -5475,10 +6052,10 @@ function LoansModule({ loans, setLoans, employees, notify }) {
         <div className="bg-white rounded-xl border border-gray-200 p-10 text-center space-y-2">
           <HandCoins className="w-10 h-10 text-amber-500 mx-auto opacity-70" />
           <p className="text-sm font-bold text-gray-800">
-            No hay préstamos acumulados en esta vista
+            No hay préstamos o vales en esta vista
           </p>
           <p className="text-xs text-gray-500">
-            Cada préstamo o vale diario que registres se irá sumando al trabajador y se rebajará completo el sábado al generar la nómina.
+            Cada adelanto que registres se irá sumando por trabajador para descontarse completo el sábado en Nómina.
           </p>
         </div>
       ) : (
@@ -5489,14 +6066,18 @@ function LoansModule({ loans, setLoans, employees, notify }) {
             const pct =
               loan.totalAmount > 0
                 ? Math.min(100, Math.round((loan.paidAmount / loan.totalAmount) * 100))
-                : 100;
-            const advancesList = loan.advances || [
-              { date: loan.date, amount: loan.totalAmount, concept: loan.concept }
-            ];
+                : 0;
             const saturdayDiscount =
               loan.fullOnSaturday !== false
                 ? remaining
                 : Math.min(remaining, loan.weeklyDeduction || remaining);
+            const advancesList = loan.advances || [
+              {
+                date: loan.date,
+                amount: loan.totalAmount,
+                concept: loan.concept || 'Préstamo'
+              }
+            ];
 
             return (
               <div
@@ -5506,11 +6087,10 @@ function LoansModule({ loans, setLoans, employees, notify }) {
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="text-xs font-bold text-amber-700">
-                        {loan.id} • {advancesList.length}{' '}
-                        {advancesList.length === 1 ? 'vale registrado' : 'vales acumulados'}
+                      <span className="text-xs font-bold text-[#B45309]">
+                        {loan.id}
                       </span>
-                      <h3 className="font-extrabold text-gray-900 text-base">
+                      <h3 className="text-base font-extrabold text-gray-900">
                         {emp?.name || 'Trabajador'}
                       </h3>
                       <p className="text-xs text-gray-500">{emp?.role || ''}</p>
@@ -5523,7 +6103,9 @@ function LoansModule({ loans, setLoans, employees, notify }) {
                             : 'bg-amber-100 text-amber-800'
                         }`}
                       >
-                        {loan.status === 'Liquidado' ? 'Liquidado' : 'Acumulado Semana'}
+                        {loan.status === 'Liquidado'
+                          ? 'Liquidado'
+                          : 'Acumulado Semana'}
                       </span>
                       <button
                         onClick={() => setDeleteLoanTarget(loan)}
@@ -5785,9 +6367,7 @@ function LoansModule({ loans, setLoans, employees, notify }) {
                   type="submit"
                   className="px-4 py-2 bg-[#B45309] text-white rounded-lg font-semibold"
                 >
-                  {existingLoanForSelectedEmp
-                    ? 'Sumar a su Cuenta'
-                    : 'Guardar Préstamo'}
+                  Guardar Préstamo
                 </button>
               </div>
             </form>
@@ -5797,45 +6377,49 @@ function LoansModule({ loans, setLoans, employees, notify }) {
 
       {paymentModalLoan && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-2xl">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl">
             <h3 className="text-base font-bold text-gray-900 mb-1">
-              Registrar Abono Directo
+              Registrar Abono en Efectivo
             </h3>
             <p className="text-xs text-gray-500 mb-4">
-              Saldo actual pendiente:{' '}
+              Saldo acumulado pendiente:{' '}
               <strong>
                 {formatMXN(
                   paymentModalLoan.totalAmount - paymentModalLoan.paidAmount
                 )}
               </strong>
             </p>
-            <form onSubmit={handleConfirmDirectPayment} className="space-y-4 text-sm">
+            <form onSubmit={handleConfirmDirectPayment} className="space-y-4">
               <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Monto a Abonar ($ MXN)
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Monto Recibido ($ MXN)
                 </label>
                 <input
                   type="number"
                   min="1"
-                  max={paymentModalLoan.totalAmount - paymentModalLoan.paidAmount}
+                  max={
+                    paymentModalLoan.totalAmount - paymentModalLoan.paidAmount
+                  }
                   step="0.01"
                   required
                   value={directPaymentAmount}
-                  onChange={(e) => setDirectPaymentAmount(Number(e.target.value))}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold"
+                  onChange={(e) =>
+                    setDirectPaymentAmount(Number(e.target.value))
+                  }
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-base font-extrabold text-emerald-700"
                 />
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setPaymentModalLoan(null)}
-                  className="px-3.5 py-2 bg-gray-100 rounded-lg text-xs font-semibold"
+                  className="px-3.5 py-2 text-xs font-semibold bg-gray-100 rounded-lg"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-3.5 py-2 bg-[#017E84] text-white rounded-lg text-xs font-semibold"
+                  className="px-4 py-2 text-xs font-bold bg-[#017E84] text-white rounded-lg"
                 >
                   Aplicar Abono
                 </button>
@@ -5848,22 +6432,22 @@ function LoansModule({ loans, setLoans, employees, notify }) {
       {deleteLoanTarget && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl">
-            <h3 className="text-base font-bold text-gray-900 mb-2">
-              ¿Eliminar registro de préstamo?
+            <h3 className="font-bold text-gray-900 mb-2">
+              ¿Eliminar registro {deleteLoanTarget.id}?
             </h3>
             <p className="text-sm text-gray-600 mb-4">
-              Se borrará el préstamo {deleteLoanTarget.id} y su historial de abonos.
+              Se eliminará este registro de préstamos del historial.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setDeleteLoanTarget(null)}
-                className="px-3.5 py-2 text-xs font-semibold bg-gray-100 rounded-lg"
+                className="px-3 py-1.5 text-xs font-semibold bg-gray-100 rounded-lg"
               >
                 Cancelar
               </button>
               <button
                 onClick={handleConfirmDeleteLoan}
-                className="px-3.5 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg"
+                className="px-3 py-1.5 text-xs font-semibold bg-red-600 text-white rounded-lg"
               >
                 Eliminar
               </button>
@@ -5882,6 +6466,7 @@ function ReportsModule({
   inventory,
   sales,
   purchases,
+  expenses,
   employees,
   payrolls,
   attendance
@@ -5906,6 +6491,11 @@ function ReportsModule({
       0
     );
 
+  const generalExpense = (expenses || []).reduce(
+    (acc, ex) => acc + Number(ex.amount || 0),
+    0
+  );
+
   const payrollExpense = payrolls.reduce((acc, p) => {
     const sumP = p.entries.reduce((s, ent) => {
       const emp = employees.find((e) => e.id === ent.employeeId);
@@ -5919,7 +6509,8 @@ function ReportsModule({
     return acc + sumP;
   }, 0);
 
-  const operatingMargin = incomeSubtotal - purchaseExpense - payrollExpense;
+  const operatingMargin =
+    incomeSubtotal - purchaseExpense - generalExpense - payrollExpense;
 
   const totalAttendanceRecords = attendance.length;
   const totalPresentRecords = attendance.filter(
@@ -5954,7 +6545,7 @@ function ReportsModule({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
           <span className="text-xs font-bold uppercase text-gray-400">
-            Ingresos por Ventas (Sin IVA)
+            Ingresos por Ventas (Neto)
           </span>
           <p className="text-2xl font-extrabold text-[#017E84] mt-1">
             {formatMXN(incomeSubtotal)}
@@ -5963,10 +6554,10 @@ function ReportsModule({
 
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
           <span className="text-xs font-bold uppercase text-gray-400">
-            Egresos (Insumos + Nómina)
+            Egresos (Insumos + Gastos + Nómina)
           </span>
           <p className="text-2xl font-extrabold text-[#714B67] mt-1">
-            {formatMXN(purchaseExpense + payrollExpense)}
+            {formatMXN(purchaseExpense + generalExpense + payrollExpense)}
           </p>
         </div>
 
