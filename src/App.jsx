@@ -362,6 +362,15 @@ const INITIAL_EMPLOYEES = [
   }
 ];
 
+const INITIAL_PROCESSES = [
+  { id: 'PROC-01', name: 'Hormado', rate: 25 },
+  { id: 'PROC-02', name: 'Alineado', rate: 12 },
+  { id: 'PROC-03', name: 'Ribeteado', rate: 10 },
+  { id: 'PROC-04', name: 'Planchado', rate: 15 },
+  { id: 'PROC-05', name: 'Tafileteado / Forro', rate: 14 },
+  { id: 'PROC-06', name: 'Adorno / Toquilla', rate: 8 }
+];
+
 const INITIAL_ATTENDANCE = [];
 const INITIAL_PAYROLLS = [];
 const INITIAL_LOANS = [];
@@ -488,6 +497,11 @@ export default function App() {
     return saved ? JSON.parse(saved) : INITIAL_ATTENDANCE;
   });
 
+  const [processes, setProcesses] = useState(() => {
+    const saved = localStorage.getItem('sombreros_erp_processes_v1');
+    return saved ? JSON.parse(saved) : INITIAL_PROCESSES;
+  });
+
   const [loans, setLoans] = useState(() => {
     const saved = localStorage.getItem('sombreros_erp_loans_v1');
     return saved ? JSON.parse(saved) : INITIAL_LOANS;
@@ -574,6 +588,7 @@ export default function App() {
           if (remoteData.payrolls) setPayrolls(remoteData.payrolls);
           if (remoteData.jobPositions) setJobPositions(remoteData.jobPositions);
           if (remoteData.attendance) setAttendance(remoteData.attendance);
+          if (remoteData.processes) setProcesses(remoteData.processes);
           if (remoteData.loans) setLoans(remoteData.loans);
           if (remoteData.customers) setCustomers(remoteData.customers);
           if (remoteData.suppliers) setSuppliers(remoteData.suppliers);
@@ -593,6 +608,7 @@ export default function App() {
             payrolls,
             jobPositions,
             attendance,
+            processes,
             loans,
             customers,
             suppliers,
@@ -623,6 +639,7 @@ export default function App() {
     localStorage.setItem('sombreros_erp_payrolls_v1', JSON.stringify(payrolls));
     localStorage.setItem('sombreros_erp_positions_v1', JSON.stringify(jobPositions));
     localStorage.setItem('sombreros_erp_attendance_v1', JSON.stringify(attendance));
+    localStorage.setItem('sombreros_erp_processes_v1', JSON.stringify(processes));
     localStorage.setItem('sombreros_erp_loans_v1', JSON.stringify(loans));
     localStorage.setItem('sombreros_erp_customers_v1', JSON.stringify(customers));
     localStorage.setItem('sombreros_erp_suppliers_v1', JSON.stringify(suppliers));
@@ -651,6 +668,7 @@ export default function App() {
         payrolls,
         jobPositions,
         attendance,
+        processes,
         loans,
         customers,
         suppliers,
@@ -676,6 +694,7 @@ export default function App() {
     payrolls,
     jobPositions,
     attendance,
+    processes,
     loans,
     customers,
     suppliers,
@@ -691,6 +710,7 @@ export default function App() {
     setPayrolls(INITIAL_PAYROLLS);
     setJobPositions(INITIAL_JOB_POSITIONS);
     setAttendance(INITIAL_ATTENDANCE);
+    setProcesses(INITIAL_PROCESSES);
     setLoans(INITIAL_LOANS);
     setCustomers(INITIAL_CUSTOMERS);
     setSuppliers(INITIAL_SUPPLIERS);
@@ -710,6 +730,7 @@ export default function App() {
       payrolls,
       jobPositions,
       attendance,
+      processes,
       loans,
       customers,
       suppliers,
@@ -742,6 +763,7 @@ export default function App() {
           setPayrolls(parsed.payrolls || []);
           if (parsed.jobPositions) setJobPositions(parsed.jobPositions);
           if (parsed.attendance) setAttendance(parsed.attendance);
+          if (parsed.processes) setProcesses(parsed.processes);
           if (parsed.loans) setLoans(parsed.loans);
           if (parsed.customers) setCustomers(parsed.customers);
           if (parsed.suppliers) setSuppliers(parsed.suppliers);
@@ -807,10 +829,20 @@ export default function App() {
     ? latestPayroll.entries.reduce((sum, ent) => {
         const emp = employees.find((e) => e.id === ent.employeeId);
         if (!emp) return sum;
+        const pieceworkTotal =
+          ent.processCounts && Object.keys(ent.processCounts).length > 0
+            ? processes.reduce(
+                (acc, pr) =>
+                  acc + (Number(ent.processCounts[pr.id]) || 0) * pr.rate,
+                0
+              )
+            : emp.payType === 'Destajo / Pieza'
+            ? emp.rate * (ent.unitsWorked || 0)
+            : 0;
         const base =
           emp.payType === 'Destajo / Pieza'
-            ? emp.rate * ent.unitsWorked
-            : (emp.rate / 6) * ent.unitsWorked;
+            ? pieceworkTotal
+            : (emp.rate / 6) * (ent.unitsWorked || 0) + pieceworkTotal;
         return sum + base + (ent.bonus || 0) - (ent.deductions || 0);
       }, 0)
     : 0;
@@ -1247,6 +1279,8 @@ export default function App() {
             setPayrolls={setPayrolls}
             employees={employees}
             attendance={attendance}
+            processes={processes}
+            setProcesses={setProcesses}
             loans={loans}
             setLoans={setLoans}
             notify={notify}
@@ -1271,6 +1305,7 @@ export default function App() {
             employees={employees}
             payrolls={payrolls}
             attendance={attendance}
+            processes={processes}
           />
         )}
       </main>
@@ -1733,6 +1768,81 @@ function SalesModule({
   const [viewSection, setViewSection] = useState('pedidos');
   const [deleteSaleTarget, setDeleteSaleTarget] = useState(null);
 
+  const [showCustomerModal, setShowCustomerModal] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState(null);
+  const [deleteCustomerTarget, setDeleteCustomerTarget] = useState(null);
+  const [customerForm, setCustomerForm] = useState({
+    name: '',
+    contact: '',
+    city: ''
+  });
+
+  const openNewCustomerModal = () => {
+    setEditingCustomer(null);
+    setCustomerForm({ name: '', contact: '', city: '' });
+    setShowCustomerModal(true);
+  };
+
+  const openEditCustomerModal = (cust) => {
+    setEditingCustomer(cust);
+    setCustomerForm({
+      name: cust.name || '',
+      contact: cust.contact || '',
+      city: cust.city || ''
+    });
+    setShowCustomerModal(true);
+  };
+
+  const handleSaveCustomerRecord = (e) => {
+    e.preventDefault();
+    const cleanName = customerForm.name.trim();
+    if (!cleanName) return;
+
+    if (editingCustomer) {
+      setCustomers(
+        (customers || []).map((c) =>
+          c.id === editingCustomer.id
+            ? {
+                ...c,
+                name: cleanName,
+                contact: customerForm.contact.trim(),
+                city: customerForm.city.trim()
+              }
+            : c
+        )
+      );
+      notify(`Cliente "${cleanName}" actualizado.`);
+    } else {
+      const exists = (customers || []).some(
+        (c) => c.name.toLowerCase() === cleanName.toLowerCase()
+      );
+      if (exists) {
+        notify('Ese cliente ya existe en tu directorio.', 'error');
+        return;
+      }
+      const created = {
+        id: `CLI-${String((customers || []).length + 1).padStart(2, '0')}-${String(
+          Date.now()
+        ).slice(-2)}`,
+        name: cleanName,
+        contact: customerForm.contact.trim(),
+        city: customerForm.city.trim()
+      };
+      setCustomers([created, ...(customers || [])]);
+      notify(`Cliente "${cleanName}" agregado al directorio.`);
+    }
+    setShowCustomerModal(false);
+  };
+
+  const handleConfirmDeleteCustomer = () => {
+    if (!deleteCustomerTarget) return;
+    setCustomers(
+      (customers || []).filter((c) => c.id !== deleteCustomerTarget.id)
+    );
+    notify(`Cliente "${deleteCustomerTarget.name}" eliminado.`);
+    setDeleteCustomerTarget(null);
+  };
+
   const sellableHats = inventory.filter(
     (it) => it.category === 'Sombrero Terminado' || it.price > 0
   );
@@ -1975,43 +2085,95 @@ function SalesModule({
 
       {viewSection === 'clientes' && (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-gray-200 bg-gray-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-gray-900">
+                Directorio de Clientes y Boutiques ({(customers || []).length})
+              </h3>
+              <p className="text-xs text-gray-500">
+                Agrega, edita o elimina clientes para agilizar tus cotizaciones y pedidos.
+              </p>
+            </div>
+            <button
+              onClick={openNewCustomerModal}
+              className="bg-[#714B67] hover:bg-[#5c3c53] text-white px-3.5 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nuevo Cliente</span>
+            </button>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
                   <th className="py-3 px-4">Cliente / Boutique</th>
                   <th className="py-3 px-4">Teléfono / Contacto</th>
-                  <th className="py-3 px-4 text-center">Pedidos Registrados</th>
-                  <th className="py-3 px-4 text-right">Acción</th>
+                  <th className="py-3 px-4">Ciudad / Notas</th>
+                  <th className="py-3 px-4 text-center">Pedidos</th>
+                  <th className="py-3 px-4 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {(customers || []).map((c) => {
-                  const ordersCount = sales.filter(
-                    (s) => s.customer.toLowerCase() === c.name.toLowerCase()
-                  ).length;
-                  return (
-                    <tr key={c.id} className="hover:bg-gray-50">
-                      <td className="py-3 px-4 font-bold text-gray-900">{c.name}</td>
-                      <td className="py-3 px-4 text-gray-600">{c.contact || 'Sin teléfono'}</td>
-                      <td className="py-3 px-4 text-center font-semibold text-[#017E84]">
-                        {ordersCount}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <button
-                          onClick={() => {
-                            handleOpenNewOrder();
-                            setNewCustomer(c.name);
-                            setNewContact(c.contact || '');
-                          }}
-                          className="text-xs font-bold bg-[#017E84]/10 text-[#017E84] hover:bg-[#017E84] hover:text-white px-3 py-1.5 rounded-lg transition-colors"
-                        >
-                          + Vender a este Cliente
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {(customers || []).length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan="5"
+                      className="py-8 text-center text-gray-400 text-sm"
+                    >
+                      Aún no hay clientes guardados. Haz clic en "+ Nuevo Cliente".
+                    </td>
+                  </tr>
+                ) : (
+                  (customers || []).map((c) => {
+                    const ordersCount = sales.filter(
+                      (s) => s.customer.toLowerCase() === c.name.toLowerCase()
+                    ).length;
+                    return (
+                      <tr key={c.id} className="hover:bg-gray-50">
+                        <td className="py-3 px-4 font-bold text-gray-900">
+                          {c.name}
+                        </td>
+                        <td className="py-3 px-4 text-gray-600">
+                          {c.contact || 'Sin teléfono'}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-gray-500">
+                          {c.city || '—'}
+                        </td>
+                        <td className="py-3 px-4 text-center font-semibold text-[#017E84]">
+                          {ordersCount}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              onClick={() => {
+                                handleOpenNewOrder();
+                                setNewCustomer(c.name);
+                                setNewContact(c.contact || '');
+                              }}
+                              className="text-xs font-bold bg-[#017E84]/10 text-[#017E84] hover:bg-[#017E84] hover:text-white px-2.5 py-1.5 rounded-lg transition-colors"
+                            >
+                              + Vender
+                            </button>
+                            <button
+                              onClick={() => openEditCustomerModal(c)}
+                              title="Editar cliente"
+                              className="p-1.5 text-gray-500 hover:text-[#017E84] rounded-lg hover:bg-gray-100"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => setDeleteCustomerTarget(c)}
+                              title="Eliminar cliente"
+                              className="p-1.5 text-gray-500 hover:text-red-600 rounded-lg hover:bg-red-50"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
@@ -2427,12 +2589,124 @@ function SalesModule({
           </div>
         </div>
       )}
+
+      {showCustomerModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b pb-3 mb-4">
+              <h3 className="text-lg font-bold text-gray-900">
+                {editingCustomer ? 'Editar Cliente' : 'Agregar Nuevo Cliente'}
+              </h3>
+              <button
+                onClick={() => setShowCustomerModal(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCustomerRecord} className="space-y-4 text-sm">
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Nombre del Cliente o Boutique *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. Sombrerería El Vaquero"
+                  value={customerForm.name}
+                  onChange={(e) =>
+                    setCustomerForm({ ...customerForm, name: e.target.value })
+                  }
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Teléfono / WhatsApp
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ej. 477-123-4567"
+                  value={customerForm.contact}
+                  onChange={(e) =>
+                    setCustomerForm({
+                      ...customerForm,
+                      contact: e.target.value
+                    })
+                  }
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Ciudad / Estado / Notas
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ej. León, Gto. / Mayoreo"
+                  value={customerForm.city}
+                  onChange={(e) =>
+                    setCustomerForm({ ...customerForm, city: e.target.value })
+                  }
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setShowCustomerModal(false)}
+                  className="px-4 py-2 bg-gray-100 rounded-lg font-medium text-gray-700"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-[#714B67] text-white rounded-lg font-semibold"
+                >
+                  Guardar Cliente
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {deleteCustomerTarget && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl border border-gray-100">
+            <h3 className="text-base font-bold text-gray-900 mb-2">
+              ¿Eliminar cliente "{deleteCustomerTarget.name}"?
+            </h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Se quitará del directorio de clientes guardados (sus pedidos anteriores se conservan).
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setDeleteCustomerTarget(null)}
+                className="px-3.5 py-2 text-xs font-semibold bg-gray-100 rounded-lg"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleConfirmDeleteCustomer}
+                className="px-3.5 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg"
+              >
+                Sí, eliminar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 // ============================================================================
-// MÓDULO 3: COMPRAS (INSUMOS ALMACÉN, GASTOS/SERVICIOS SIN INVENTARIO Y PROVEEDORES)
+// MÓDULO 3: COMPRAS DE INSUMOS, PROVEEDORES GUARDADOS Y GASTOS / SERVICIOS
 // ============================================================================
 function PurchasesModule({
   purchases,
@@ -2445,51 +2719,49 @@ function PurchasesModule({
   setExpenses,
   notify
 }) {
-  const [showModal, setShowModal] = useState(false);
-  const [viewSection, setViewSection] = useState('ordenes');
-  const [supplier, setSupplier] = useState('');
+  const [activeSubTab, setActiveSubTab] = useState('ordenes');
+  const [showNewPOModal, setShowNewPOModal] = useState(false);
+  const [showNewExpenseModal, setShowNewExpenseModal] = useState(false);
+  const [deletePOTarget, setDeletePOTarget] = useState(null);
+  const [deleteExpenseTarget, setDeleteExpenseTarget] = useState(null);
+
+  const [supplierName, setSupplierName] = useState('');
   const [supplierContact, setSupplierContact] = useState('');
   const [poItems, setPoItems] = useState([]);
-  const [deletePoTarget, setDeletePoTarget] = useState(null);
 
-  const [showExpenseModal, setShowExpenseModal] = useState(false);
-  const [deleteExpenseTarget, setDeleteExpenseTarget] = useState(null);
-  const [expenseForm, setExpenseForm] = useState({
-    category: 'Servicios (Luz, Agua, Internet, Gas)',
-    supplier: '',
-    description: '',
-    amount: 0,
-    date: new Date().toISOString().slice(0, 10),
-    paymentMethod: 'Efectivo / Caja'
-  });
+  const [expCategory, setExpCategory] = useState('Servicios (Luz, Agua, Internet, Gas)');
+  const [expSupplier, setExpSupplier] = useState('');
+  const [expConcept, setExpConcept] = useState('');
+  const [expAmount, setExpAmount] = useState(0);
+  const [expDate, setExpDate] = useState(() => new Date().toISOString().slice(0, 10));
 
-  const handleOpenPO = (presetSupplierName = '', presetContact = '') => {
+  const openNewPO = () => {
     const first = inventory[0];
-    setSupplier(presetSupplierName);
-    setSupplierContact(presetContact);
+    setSupplierName('');
+    setSupplierContact('');
     setPoItems([
       {
         productId: first ? first.id : 'NEW_ITEM',
         customName: first ? first.name : '',
-        category: first ? first.category : 'Materia Prima / Insumo',
-        qty: 20,
+        category: 'Materia Prima / Insumo',
+        qty: 10,
         unitCost: first ? first.cost : 150
       }
     ]);
-    setShowModal(true);
+    setShowNewPOModal(true);
   };
 
-  const handleSelectSavedSupplier = (supName) => {
-    setSupplier(supName);
+  const handleSelectSavedSupplier = (nameVal) => {
+    setSupplierName(nameVal);
     const found = (suppliers || []).find(
-      (s) => s.name.toLowerCase() === supName.trim().toLowerCase()
+      (s) => s.name.toLowerCase() === nameVal.trim().toLowerCase()
     );
     if (found && found.contact) {
       setSupplierContact(found.contact);
     }
   };
 
-  const addPoLine = () => {
+  const addPOLine = () => {
     const first = inventory[0];
     setPoItems([
       ...poItems,
@@ -2497,48 +2769,47 @@ function PurchasesModule({
         productId: first ? first.id : 'NEW_ITEM',
         customName: first ? first.name : '',
         category: 'Materia Prima / Insumo',
-        qty: 10,
-        unitCost: first ? first.cost : 100
+        qty: 1,
+        unitCost: first ? first.cost : 150
       }
     ]);
   };
 
-  const removePoLine = (idx) => {
-    if (poItems.length <= 1) return;
-    setPoItems(poItems.filter((_, i) => i !== idx));
-  };
-
-  const updatePoLine = (idx, field, val) => {
+  const updatePOLine = (idx, field, value) => {
     const copy = [...poItems];
     if (field === 'productId') {
-      if (val === 'NEW_ITEM') {
+      if (value === 'NEW_ITEM') {
         copy[idx] = {
           ...copy[idx],
           productId: 'NEW_ITEM',
           customName: '',
-          category: 'Materia Prima / Insumo',
-          unitCost: copy[idx].unitCost || 100
+          unitCost: 150
         };
       } else {
-        const prod = inventory.find((p) => p.id === val);
+        const prod = inventory.find((p) => p.id === value);
         copy[idx] = {
           ...copy[idx],
-          productId: val,
+          productId: value,
           customName: prod ? prod.name : '',
           unitCost: prod ? prod.cost : 0
         };
       }
     } else if (field === 'customName' || field === 'category') {
-      copy[idx] = { ...copy[idx], [field]: val };
+      copy[idx] = { ...copy[idx], [field]: value };
     } else {
-      copy[idx] = { ...copy[idx], [field]: Number(val) };
+      copy[idx] = { ...copy[idx], [field]: Number(value) };
     }
     setPoItems(copy);
   };
 
-  const createPO = (e) => {
+  const removePOLine = (idx) => {
+    if (poItems.length <= 1) return;
+    setPoItems(poItems.filter((_, i) => i !== idx));
+  };
+
+  const handleCreatePO = (e) => {
     e.preventDefault();
-    const cleanSupplier = supplier.trim();
+    const cleanSupplier = supplierName.trim();
     if (!cleanSupplier) return;
 
     const validItems = poItems
@@ -2552,34 +2823,29 @@ function PurchasesModule({
         return {
           productId: it.productId,
           productName: prod ? prod.name : it.customName.trim(),
-          category: prod
-            ? prod.category
-            : it.category || 'Materia Prima / Insumo',
+          category: it.category || 'Materia Prima / Insumo',
           qty: Number(it.qty),
           unitCost: Number(it.unitCost)
         };
       });
 
     if (validItems.length === 0) {
-      notify(
-        'Agrega al menos un material/producto con su cantidad y costo.',
-        'error'
-      );
+      notify('Agrega al menos un material o producto válido.', 'error');
       return;
     }
 
     if (setSuppliers) {
-      const existingIdx = (suppliers || []).findIndex(
+      const existsIdx = (suppliers || []).findIndex(
         (s) => s.name.toLowerCase() === cleanSupplier.toLowerCase()
       );
-      if (existingIdx >= 0) {
+      if (existsIdx >= 0) {
         if (supplierContact.trim()) {
-          const copy = [...suppliers];
-          copy[existingIdx] = {
-            ...copy[existingIdx],
+          const nextSup = [...suppliers];
+          nextSup[existsIdx] = {
+            ...nextSup[existsIdx],
             contact: supplierContact.trim()
           };
-          setSuppliers(copy);
+          setSuppliers(nextSup);
         }
       } else {
         setSuppliers([
@@ -2593,9 +2859,9 @@ function PurchasesModule({
       }
     }
 
-    const id = `PO-2026-${String(purchases.length + 1).padStart(3, '0')}`;
+    const poId = `PO-2026-${String(purchases.length + 1).padStart(3, '0')}`;
     const created = {
-      id,
+      id: poId,
       supplier: cleanSupplier,
       contact: supplierContact.trim(),
       date: new Date().toISOString().slice(0, 10),
@@ -2603,12 +2869,11 @@ function PurchasesModule({
       items: validItems
     };
     setPurchases([created, ...purchases]);
-    setShowModal(false);
-    notify(`Orden ${id} guardada y proveedor "${cleanSupplier}" agregado.`);
+    setShowNewPOModal(false);
+    notify(`Orden ${poId} registrada y proveedor "${cleanSupplier}" guardado.`);
   };
 
-  const receiveMerchandise = (po) => {
-    if (po.status === 'Recibido') return;
+  const handleReceivePO = (po) => {
     let nextInventory = [...inventory];
 
     po.items.forEach((line) => {
@@ -2625,19 +2890,24 @@ function PurchasesModule({
           stock: nextInventory[existingIdx].stock + line.qty,
           cost: line.unitCost > 0 ? line.unitCost : nextInventory[existingIdx].cost
         };
-      } else if (line.productName) {
-        nextInventory.unshift({
-          id: `INS-${Date.now()}-${Math.floor(Math.random() * 100)}`,
-          sku: `MAT-${String(nextInventory.length + 1).padStart(3, '0')}`,
-          name: line.productName,
-          category: line.category || 'Materia Prima / Insumo',
-          size: 'Estándar',
-          color: 'N/A',
-          cost: line.unitCost,
-          price: 0,
-          stock: line.qty,
-          minStock: 10
-        });
+      } else {
+        nextInventory = [
+          {
+            id: `PRD-${Date.now().toString().slice(-5)}-${Math.floor(
+              Math.random() * 90 + 10
+            )}`,
+            sku: `INS-${String(nextInventory.length + 1).padStart(3, '0')}`,
+            name: line.productName || 'Insumo Nuevo',
+            category: line.category || 'Materia Prima / Insumo',
+            size: 'Estándar',
+            color: 'Varios',
+            cost: line.unitCost,
+            price: 0,
+            stock: line.qty,
+            minStock: 10
+          },
+          ...nextInventory
+        ];
       }
     });
 
@@ -2648,79 +2918,50 @@ function PurchasesModule({
     notify(`Mercancía de ${po.id} ingresada al inventario.`);
   };
 
-  const handleConfirmDeletePO = () => {
-    if (!deletePoTarget) return;
-    setPurchases(purchases.filter((p) => p.id !== deletePoTarget.id));
-    notify(`Orden de compra ${deletePoTarget.id} eliminada.`);
-    setDeletePoTarget(null);
-  };
-
-  const openNewExpenseModal = () => {
-    setExpenseForm({
-      category: 'Servicios (Luz, Agua, Internet, Gas)',
-      supplier: '',
-      description: '',
-      amount: 0,
-      date: new Date().toISOString().slice(0, 10),
-      paymentMethod: 'Efectivo / Caja'
-    });
-    setShowExpenseModal(true);
-  };
-
-  const handleSaveExpense = (e) => {
+  const handleCreateExpense = (e) => {
     e.preventDefault();
-    const numericAmount = Number(expenseForm.amount);
-    if (!expenseForm.description.trim() || numericAmount <= 0) return;
+    const amountNum = Number(expAmount);
+    if (!expConcept.trim() || amountNum <= 0) return;
 
-    const cleanSup = expenseForm.supplier.trim();
-    if (cleanSup && setSuppliers) {
-      const exists = (suppliers || []).some(
-        (s) => s.name.toLowerCase() === cleanSup.toLowerCase()
-      );
-      if (!exists) {
-        setSuppliers([
-          {
-            id: `PROV-${String((suppliers || []).length + 1).padStart(2, '0')}`,
-            name: cleanSup,
-            contact: ''
-          },
-          ...(suppliers || [])
-        ]);
-      }
-    }
-
-    const id = `GAS-${String((expenses || []).length + 1).padStart(3, '0')}`;
     const created = {
-      id,
-      category: expenseForm.category,
-      supplier: cleanSup || 'Gasto General',
-      description: expenseForm.description.trim(),
-      amount: numericAmount,
-      date: expenseForm.date,
-      paymentMethod: expenseForm.paymentMethod
+      id: `GAS-${String((expenses || []).length + 1).padStart(3, '0')}`,
+      date: expDate,
+      category: expCategory,
+      supplier: expSupplier.trim() || 'Gasto General',
+      concept: expConcept.trim(),
+      amount: amountNum
     };
+
     setExpenses([created, ...(expenses || [])]);
-    setShowExpenseModal(false);
-    setViewSection('gastos');
-    notify(`Gasto ${id} registrado (no afecta inventario).`);
+    setShowNewExpenseModal(false);
+    setExpConcept('');
+    setExpSupplier('');
+    setExpAmount(0);
+    setActiveSubTab('gastos');
+    notify(`Gasto operativo de ${formatMXN(amountNum)} registrado (sin afectar inventario).`);
+  };
+
+  const handleConfirmDeletePO = () => {
+    if (!deletePOTarget) return;
+    setPurchases(purchases.filter((p) => p.id !== deletePOTarget.id));
+    notify(`Orden de compra ${deletePOTarget.id} eliminada.`);
+    setDeletePOTarget(null);
   };
 
   const handleConfirmDeleteExpense = () => {
     if (!deleteExpenseTarget) return;
-    setExpenses(
-      (expenses || []).filter((ex) => ex.id !== deleteExpenseTarget.id)
-    );
+    setExpenses((expenses || []).filter((ex) => ex.id !== deleteExpenseTarget.id));
     notify(`Gasto ${deleteExpenseTarget.id} eliminado.`);
     setDeleteExpenseTarget(null);
   };
 
-  const draftPoSubtotal = poItems.reduce(
-    (sum, it) => sum + (Number(it.qty) || 0) * (Number(it.unitCost) || 0),
+  const draftPOSubtotal = poItems.reduce(
+    (s, it) => s + (Number(it.qty) || 0) * (Number(it.unitCost) || 0),
     0
   );
 
   const totalExpensesSum = (expenses || []).reduce(
-    (sum, ex) => sum + Number(ex.amount || 0),
+    (s, ex) => s + Number(ex.amount || 0),
     0
   );
 
@@ -2729,39 +2970,39 @@ function PurchasesModule({
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
-            Compras, Gastos y Proveedores — Leyenda Hats
+            Compras de Insumos, Gastos y Servicios — Leyenda Hats
           </h1>
           <p className="text-xs text-gray-500">
-            Compra insumos para almacén o registra gastos/consumibles/servicios sin afectar inventario.
+            Registra compras para almacén o pagos de servicios/consumibles sin afectar el inventario.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex bg-gray-100 p-1 rounded-lg border border-gray-200">
             <button
-              onClick={() => setViewSection('ordenes')}
+              onClick={() => setActiveSubTab('ordenes')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
-                viewSection === 'ordenes'
+                activeSubTab === 'ordenes'
                   ? 'bg-[#714B67] text-white'
                   : 'text-gray-600 hover:text-gray-900'
               }`}
             >
-              Compras Almacén ({purchases.length})
+              Órdenes Almacén ({purchases.length})
             </button>
             <button
-              onClick={() => setViewSection('gastos')}
+              onClick={() => setActiveSubTab('gastos')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
-                viewSection === 'gastos'
-                  ? 'bg-amber-600 text-white'
+                activeSubTab === 'gastos'
+                  ? 'bg-[#D97706] text-white'
                   : 'text-gray-600 hover:text-gray-900'
               }`}
             >
               Gastos y Servicios ({(expenses || []).length})
             </button>
             <button
-              onClick={() => setViewSection('proveedores')}
+              onClick={() => setActiveSubTab('proveedores')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
-                viewSection === 'proveedores'
+                activeSubTab === 'proveedores'
                   ? 'bg-[#017E84] text-white'
                   : 'text-gray-600 hover:text-gray-900'
               }`}
@@ -2771,144 +3012,90 @@ function PurchasesModule({
           </div>
 
           <button
-            onClick={openNewExpenseModal}
-            className="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm"
+            onClick={() => setShowNewExpenseModal(true)}
+            className="bg-[#D97706] hover:bg-[#b45309] text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm"
           >
             <Plus className="w-4 h-4" />
             <span>Registrar Gasto / Servicio</span>
           </button>
 
           <button
-            onClick={() => handleOpenPO()}
-            className="bg-[#714B67] hover:bg-[#5c3c53] text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm"
+            onClick={openNewPO}
+            className="bg-[#714B67] hover:bg-[#5c3c53] text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm"
           >
             <Plus className="w-4 h-4" />
-            <span>Nueva Orden Almacén</span>
+            <span>Nueva Orden de Compra</span>
           </button>
         </div>
       </div>
 
-      {viewSection === 'gastos' && (
-        <div className="space-y-4">
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-bold uppercase text-amber-900">
-                Gastos Operativos, Consumibles y Servicios (Sin Inventario)
-              </p>
-              <p className="text-xs text-amber-800">
-                Luz, gas, internet, paquetería, papelería, limpieza o consumibles que no entran a stock de sombreros.
-              </p>
-            </div>
-            <div className="text-right">
-              <span className="text-xs text-amber-800 block">
-                Total Gastos Registrados:
-              </span>
-              <span className="text-xl font-extrabold text-amber-950">
-                {formatMXN(totalExpensesSum)}
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
-                    <th className="py-3 px-4">Folio / Fecha</th>
-                    <th className="py-3 px-4">Categoría</th>
-                    <th className="py-3 px-4">Concepto / Consumible</th>
-                    <th className="py-3 px-4">Proveedor / Pago</th>
-                    <th className="py-3 px-4 text-right">Monto</th>
-                    <th className="py-3 px-4 text-center">Eliminar</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {(expenses || []).length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan="6"
-                        className="py-8 text-center text-gray-400 text-sm"
-                      >
-                        Aún no hay gastos ni servicios registrados. Usa el botón "Registrar Gasto / Servicio".
-                      </td>
-                    </tr>
-                  ) : (
-                    (expenses || []).map((ex) => (
-                      <tr key={ex.id} className="hover:bg-gray-50">
-                        <td className="py-3 px-4">
-                          <span className="font-bold text-amber-700 block text-xs">
-                            {ex.id}
-                          </span>
-                          <span className="text-xs text-gray-500">{ex.date}</span>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="text-xs font-semibold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full">
-                            {ex.category}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-bold text-gray-900">
-                          {ex.description}
-                        </td>
-                        <td className="py-3 px-4 text-xs text-gray-600">
-                          {ex.supplier} •{' '}
-                          <span className="font-medium">{ex.paymentMethod}</span>
-                        </td>
-                        <td className="py-3 px-4 text-right font-extrabold text-gray-900">
-                          {formatMXN(ex.amount)}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          <button
-                            onClick={() => setDeleteExpenseTarget(ex)}
-                            title="Eliminar gasto"
-                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {viewSection === 'proveedores' && (
+      {activeSubTab === 'ordenes' && (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
+                  <th className="py-3 px-4">Folio</th>
                   <th className="py-3 px-4">Proveedor</th>
-                  <th className="py-3 px-4">Teléfono / Contacto</th>
-                  <th className="py-3 px-4 text-center">Compras Realizadas</th>
-                  <th className="py-3 px-4 text-right">Acción</th>
+                  <th className="py-3 px-4">Materiales / Productos</th>
+                  <th className="py-3 px-4">Fecha</th>
+                  <th className="py-3 px-4 text-right">Total</th>
+                  <th className="py-3 px-4 text-center">Estado / Acción</th>
+                  <th className="py-3 px-4 text-center">Eliminar</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {(suppliers || []).map((sup) => {
-                  const poCount = purchases.filter(
-                    (p) => p.supplier.toLowerCase() === sup.name.toLowerCase()
-                  ).length;
+                {purchases.map((po) => {
+                  const total = po.items.reduce(
+                    (s, it) => s + it.qty * it.unitCost,
+                    0
+                  );
                   return (
-                    <tr key={sup.id} className="hover:bg-gray-50">
-                      <td className="py-3 px-4 font-bold text-gray-900">
-                        {sup.name}
+                    <tr key={po.id} className="hover:bg-gray-50">
+                      <td className="py-3 px-4 font-bold text-[#714B67]">
+                        {po.id}
                       </td>
-                      <td className="py-3 px-4 text-gray-600">
-                        {sup.contact || 'Sin teléfono'}
+                      <td className="py-3 px-4 font-semibold text-gray-900">
+                        {po.supplier}
                       </td>
-                      <td className="py-3 px-4 text-center font-semibold text-[#714B67]">
-                        {poCount}
+                      <td className="py-3 px-4 text-xs text-gray-600">
+                        {po.items.map((it, idx) => {
+                          const prod = inventory.find((p) => p.id === it.productId);
+                          const label = prod?.name || it.productName || 'Insumo';
+                          return (
+                            <div key={idx}>
+                              • {it.qty} × {label} ({formatMXN(it.unitCost)})
+                            </div>
+                          );
+                        })}
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3 px-4 text-xs text-gray-500">
+                        {po.date}
+                      </td>
+                      <td className="py-3 px-4 text-right font-bold text-gray-900">
+                        {formatMXN(total)}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        {po.status === 'Orden Enviada' ? (
+                          <button
+                            onClick={() => handleReceivePO(po)}
+                            className="bg-[#017E84] hover:bg-[#016368] text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs"
+                          >
+                            Recibir en Almacén
+                          </button>
+                        ) : (
+                          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
+                            ✓ Recibido
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-center">
                         <button
-                          onClick={() => handleOpenPO(sup.name, sup.contact || '')}
-                          className="text-xs font-bold bg-[#714B67]/10 text-[#714B67] hover:bg-[#714B67] hover:text-white px-3 py-1.5 rounded-lg transition-colors"
+                          onClick={() => setDeletePOTarget(po)}
+                          title="Eliminar orden de compra"
+                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
                         >
-                          + Comprar a este Proveedor
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </td>
                     </tr>
@@ -2920,116 +3107,143 @@ function PurchasesModule({
         </div>
       )}
 
-      {viewSection === 'ordenes' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {purchases.map((po) => {
-            const subtotal = po.items.reduce(
-              (sum, it) => sum + it.qty * it.unitCost,
-              0
-            );
-            const total = subtotal * (1 + IVA_RATE);
-            return (
-              <div
-                key={po.id}
-                className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex flex-col justify-between space-y-4"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-bold text-sm text-[#714B67]">
-                      {po.id}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                          po.status === 'Recibido'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        {po.status}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setDeletePoTarget(po)}
-                        title="Eliminar orden de compra"
-                        className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                  <h3 className="font-extrabold text-gray-900 text-base">
-                    {po.supplier}
-                  </h3>
-                  <p className="text-xs text-gray-500 mb-3">
-                    Fecha: {po.date} {po.contact ? `• Tel: ${po.contact}` : ''}
-                  </p>
+      {activeSubTab === 'gastos' && (
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-gray-200 bg-amber-50/60 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-gray-900">
+                Gastos Operativos, Servicios y Consumibles (Sin Inventario)
+              </h3>
+              <p className="text-xs text-gray-500">
+                Luz, internet, gas, fletes, papelería y consumibles de taller.
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="text-[11px] text-gray-500 block">
+                Total Gastos Registrados:
+              </span>
+              <span className="text-base font-extrabold text-[#D97706]">
+                {formatMXN(totalExpensesSum)}
+              </span>
+            </div>
+          </div>
 
-                  <div className="space-y-1.5 border-t border-b py-2.5 text-xs">
-                    {po.items.map((line, i) => {
-                      const prod = inventory.find((p) => p.id === line.productId);
-                      const displayName =
-                        prod?.name || line.productName || 'Material';
-                      return (
-                        <div key={i} className="flex justify-between">
-                          <span className="text-gray-700">
-                            {line.qty} × {displayName}
-                          </span>
-                          <span className="font-bold text-gray-900">
-                            {formatMXN(line.qty * line.unitCost)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-1">
-                  <div>
-                    <span className="text-xs text-gray-500 block">
-                      Total c/IVA:
-                    </span>
-                    <span className="text-lg font-extrabold text-gray-900">
-                      {formatMXN(total)}
-                    </span>
-                  </div>
-
-                  {po.status === 'Orden Enviada' ? (
-                    <button
-                      onClick={() => receiveMerchandise(po)}
-                      className="bg-[#017E84] hover:bg-[#016368] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Recibir Mercancía (+Stock)</span>
-                    </button>
-                  ) : (
-                    <span className="text-xs font-semibold text-emerald-700">
-                      ✓ Ingresado a Almacén
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
+                  <th className="py-3 px-4">Folio</th>
+                  <th className="py-3 px-4">Fecha</th>
+                  <th className="py-3 px-4">Categoría</th>
+                  <th className="py-3 px-4">Concepto / Detalle</th>
+                  <th className="py-3 px-4">Proveedor / Empresa</th>
+                  <th className="py-3 px-4 text-right">Monto</th>
+                  <th className="py-3 px-4 text-center">Eliminar</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {(expenses || []).length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="py-8 text-center text-gray-400 text-sm">
+                      Aún no hay gastos o servicios registrados. Usa "+ Registrar Gasto / Servicio".
+                    </td>
+                  </tr>
+                ) : (
+                  (expenses || []).map((ex) => (
+                    <tr key={ex.id} className="hover:bg-gray-50">
+                      <td className="py-3 px-4 font-bold text-[#D97706]">
+                        {ex.id}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-gray-500">
+                        {ex.date}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                          {ex.category}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 font-bold text-gray-900">
+                        {ex.concept}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-gray-600">
+                        {ex.supplier}
+                      </td>
+                      <td className="py-3 px-4 text-right font-extrabold text-gray-900">
+                        {formatMXN(ex.amount)}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <button
+                          onClick={() => setDeleteExpenseTarget(ex)}
+                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {showModal && (
+      {activeSubTab === 'proveedores' && (
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
+                  <th className="py-3 px-4">Proveedor</th>
+                  <th className="py-3 px-4">Teléfono / Contacto</th>
+                  <th className="py-3 px-4 text-right">Acción Rápida</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {(suppliers || []).map((sup) => (
+                  <tr key={sup.id} className="hover:bg-gray-50">
+                    <td className="py-3 px-4 font-bold text-gray-900">
+                      {sup.name}
+                    </td>
+                    <td className="py-3 px-4 text-gray-600">
+                      {sup.contact || 'Sin teléfono'}
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <button
+                        onClick={() => {
+                          openNewPO();
+                          setSupplierName(sup.name);
+                          setSupplierContact(sup.contact || '');
+                        }}
+                        className="text-xs font-bold bg-[#714B67]/10 text-[#714B67] hover:bg-[#714B67] hover:text-white px-3 py-1.5 rounded-lg transition-colors"
+                      >
+                        + Comprar a este proveedor
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {showNewPOModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-2xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 mb-4">
               <h3 className="text-lg font-bold text-gray-900">
-                Crear Orden de Compra a Proveedor (Almacén)
+                Nueva Orden de Compra (Insumos / Inventario)
               </h3>
               <button
-                onClick={() => setShowModal(false)}
+                onClick={() => setShowNewPOModal(false)}
                 className="text-gray-400 hover:text-gray-600"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={createPO} className="space-y-4 text-sm">
+            <form onSubmit={handleCreatePO} className="space-y-4 text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
@@ -3039,8 +3253,8 @@ function PurchasesModule({
                     type="text"
                     required
                     list="saved-suppliers-list"
-                    placeholder="Ej. Fieltros y Campanas del Bajío"
-                    value={supplier}
+                    placeholder="Ej. Fieltros del Bajío"
+                    value={supplierName}
                     onChange={(e) => handleSelectSavedSupplier(e.target.value)}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   />
@@ -3050,14 +3264,13 @@ function PurchasesModule({
                     ))}
                   </datalist>
                 </div>
-
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Teléfono / Contacto del Proveedor
+                    Teléfono / Contacto
                   </label>
                   <input
                     type="text"
-                    placeholder="Ej. 476-743-0000"
+                    placeholder="Ej. 477-711-2233"
                     value={supplierContact}
                     onChange={(e) => setSupplierContact(e.target.value)}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
@@ -3068,45 +3281,38 @@ function PurchasesModule({
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="font-semibold text-gray-700">
-                    Materiales / Productos Comprados
+                    Materiales o Sombreros Comprados
                   </label>
                   <button
                     type="button"
-                    onClick={addPoLine}
+                    onClick={addPOLine}
                     className="text-xs font-bold text-[#714B67] hover:underline flex items-center gap-1"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Agregar Material
+                    <Plus className="w-3.5 h-3.5" /> Agregar Renglón
                   </button>
-                </div>
-
-                <div className="grid grid-cols-12 gap-2 px-2 pb-1 text-[11px] font-bold uppercase text-gray-400">
-                  <span className="col-span-6">Material / Producto</span>
-                  <span className="col-span-2 text-center">Cantidad</span>
-                  <span className="col-span-3 text-right">Costo Unit. ($)</span>
-                  <span className="col-span-1"></span>
                 </div>
 
                 <div className="space-y-2">
                   {poItems.map((line, idx) => (
                     <div
                       key={idx}
-                      className="bg-gray-50 p-2.5 rounded-lg border border-gray-200/80 space-y-2"
+                      className="bg-gray-50 p-2.5 rounded-lg border border-gray-200 space-y-2"
                     >
                       <div className="grid grid-cols-12 gap-2 items-center">
                         <select
                           value={line.productId}
                           onChange={(e) =>
-                            updatePoLine(idx, 'productId', e.target.value)
+                            updatePOLine(idx, 'productId', e.target.value)
                           }
                           className="col-span-6 border border-gray-300 rounded-md px-2 py-1.5 text-xs bg-white"
                         >
                           {inventory.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.name}
+                              {p.name} (Stock: {p.stock})
                             </option>
                           ))}
                           <option value="NEW_ITEM">
-                            + Escribir material / producto nuevo...
+                            + Material / Producto nuevo...
                           </option>
                         </select>
                         <input
@@ -3114,7 +3320,7 @@ function PurchasesModule({
                           min="1"
                           value={line.qty}
                           onChange={(e) =>
-                            updatePoLine(idx, 'qty', e.target.value)
+                            updatePOLine(idx, 'qty', e.target.value)
                           }
                           className="col-span-2 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-center bg-white"
                           placeholder="Cant."
@@ -3125,14 +3331,14 @@ function PurchasesModule({
                           step="0.01"
                           value={line.unitCost}
                           onChange={(e) =>
-                            updatePoLine(idx, 'unitCost', e.target.value)
+                            updatePOLine(idx, 'unitCost', e.target.value)
                           }
                           className="col-span-3 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-right bg-white"
                           placeholder="Costo $"
                         />
                         <button
                           type="button"
-                          onClick={() => removePoLine(idx)}
+                          onClick={() => removePOLine(idx)}
                           className="col-span-1 text-red-500 hover:text-red-700 flex justify-center"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -3144,25 +3350,25 @@ function PurchasesModule({
                           <input
                             type="text"
                             required
-                            placeholder="Nombre del material nuevo (ej. Cinta grosgrain negra)"
+                            placeholder="Nombre del material nuevo (ej. Hilo nylon)..."
                             value={line.customName || ''}
                             onChange={(e) =>
-                              updatePoLine(idx, 'customName', e.target.value)
+                              updatePOLine(idx, 'customName', e.target.value)
                             }
                             className="border border-gray-300 rounded-md px-2.5 py-1.5 text-xs bg-white"
                           />
                           <select
-                            value={line.category || 'Materia Prima / Insumo'}
+                            value={line.category}
                             onChange={(e) =>
-                              updatePoLine(idx, 'category', e.target.value)
+                              updatePOLine(idx, 'category', e.target.value)
                             }
                             className="border border-gray-300 rounded-md px-2 py-1.5 text-xs bg-white"
                           >
                             <option value="Materia Prima / Insumo">
-                              Guardar en Inventario como Insumo
+                              Materia Prima / Insumo
                             </option>
                             <option value="Sombrero Terminado">
-                              Guardar en Inventario como Sombrero
+                              Sombrero Terminado
                             </option>
                           </select>
                         </div>
@@ -3172,20 +3378,20 @@ function PurchasesModule({
                 </div>
               </div>
 
-              <div className="bg-purple-50/70 border border-purple-200 rounded-lg p-3 flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#714B67]">
-                  Total de la orden (c/IVA):
+              <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 flex items-center justify-between text-xs">
+                <span className="font-semibold text-purple-900">
+                  Total Orden de Compra:
                 </span>
                 <span className="text-base font-extrabold text-[#714B67]">
-                  {formatMXN(draftPoSubtotal * (1 + IVA_RATE))}
+                  {formatMXN(draftPOSubtotal)}
                 </span>
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-2 bg-gray-100 rounded-lg text-gray-700 font-medium"
+                  onClick={() => setShowNewPOModal(false)}
+                  className="px-4 py-2 bg-gray-100 rounded-lg font-medium text-gray-700"
                 >
                   Cancelar
                 </button>
@@ -3193,7 +3399,7 @@ function PurchasesModule({
                   type="submit"
                   className="px-4 py-2 bg-[#714B67] text-white rounded-lg font-semibold"
                 >
-                  Emitir Orden de Compra
+                  Guardar Orden
                 </button>
               </div>
             </form>
@@ -3201,36 +3407,29 @@ function PurchasesModule({
         </div>
       )}
 
-      {showExpenseModal && (
+      {showNewExpenseModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b pb-3 mb-4">
-              <div>
-                <h3 className="text-lg font-bold text-gray-900">
-                  Registrar Gasto, Servicio o Consumible
-                </h3>
-                <p className="text-xs text-gray-500">
-                  Se registra en egresos operativos sin alterar el inventario.
-                </p>
-              </div>
+              <h3 className="text-lg font-bold text-gray-900">
+                Registrar Gasto / Servicio (Sin Inventario)
+              </h3>
               <button
-                onClick={() => setShowExpenseModal(false)}
+                onClick={() => setShowNewExpenseModal(false)}
                 className="text-gray-400 hover:text-gray-600"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveExpense} className="space-y-4 text-sm">
+            <form onSubmit={handleCreateExpense} className="space-y-3 text-sm">
               <div>
                 <label className="block font-semibold text-gray-700 mb-1">
-                  Tipo de Gasto / Categoría *
+                  Categoría del Gasto
                 </label>
                 <select
-                  value={expenseForm.category}
-                  onChange={(e) =>
-                    setExpenseForm({ ...expenseForm, category: e.target.value })
-                  }
+                  value={expCategory}
+                  onChange={(e) => setExpCategory(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2"
                 >
                   <option value="Servicios (Luz, Agua, Internet, Gas)">
@@ -3239,31 +3438,31 @@ function PurchasesModule({
                   <option value="Consumibles de Taller / Oficina">
                     Consumibles de Taller / Oficina
                   </option>
-                  <option value="Fletes y Paquetería">Fletes y Paquetería</option>
-                  <option value="Mantenimiento y Reparaciones">
-                    Mantenimiento y Reparaciones
+                  <option value="Fletes y Paquetería">
+                    Fletes y Paquetería
                   </option>
-                  <option value="Gasolina y Transporte">
-                    Gasolina y Transporte
+                  <option value="Mantenimiento / Reparación">
+                    Mantenimiento / Reparación
                   </option>
-                  <option value="Otros Gastos Generales">
-                    Otros Gastos Generales
+                  <option value="Combustible / Transporte">
+                    Combustible / Transporte
+                  </option>
+                  <option value="Otros Gastos Operativos">
+                    Otros Gastos Operativos
                   </option>
                 </select>
               </div>
 
               <div>
                 <label className="block font-semibold text-gray-700 mb-1">
-                  Concepto / Descripción del Gasto *
+                  Concepto / Descripción *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Ej. Recibo CFE bimestral, cajas de cartón, etiquetas..."
-                  value={expenseForm.description}
-                  onChange={(e) =>
-                    setExpenseForm({ ...expenseForm, description: e.target.value })
-                  }
+                  placeholder="Ej. Recibo CFE bimestral, rollos térmicos, gas..."
+                  value={expConcept}
+                  onChange={(e) => setExpConcept(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2"
                 />
               </div>
@@ -3271,89 +3470,55 @@ function PurchasesModule({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Monto Total ($ MXN) *
+                    Proveedor / Empresa
                   </label>
                   <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    required
-                    value={expenseForm.amount}
-                    onChange={(e) =>
-                      setExpenseForm({ ...expenseForm, amount: e.target.value })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold"
+                    type="text"
+                    placeholder="Ej. CFE, Telmex..."
+                    value={expSupplier}
+                    onChange={(e) => setExpSupplier(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   />
                 </div>
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Fecha *
+                    Fecha
                   </label>
                   <input
                     type="date"
-                    required
-                    value={expenseForm.date}
-                    onChange={(e) =>
-                      setExpenseForm({ ...expenseForm, date: e.target.value })
-                    }
+                    value={expDate}
+                    onChange={(e) => setExpDate(e.target.value)}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Proveedor / Comercio
-                  </label>
-                  <input
-                    type="text"
-                    list="saved-suppliers-list-exp"
-                    placeholder="Ej. CFE, Telmex, Papelería..."
-                    value={expenseForm.supplier}
-                    onChange={(e) =>
-                      setExpenseForm({ ...expenseForm, supplier: e.target.value })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                  <datalist id="saved-suppliers-list-exp">
-                    {(suppliers || []).map((s) => (
-                      <option key={s.id} value={s.name} />
-                    ))}
-                  </datalist>
-                </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Forma de Pago
-                  </label>
-                  <select
-                    value={expenseForm.paymentMethod}
-                    onChange={(e) =>
-                      setExpenseForm({
-                        ...expenseForm,
-                        paymentMethod: e.target.value
-                      })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  >
-                    <option value="Efectivo / Caja">Efectivo / Caja</option>
-                    <option value="Transferencia">Transferencia</option>
-                    <option value="Tarjeta Empresa">Tarjeta Empresa</option>
-                  </select>
-                </div>
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Monto Total ($ MXN) *
+                </label>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={expAmount}
+                  onChange={(e) => setExpAmount(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold text-[#D97706]"
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button
                   type="button"
-                  onClick={() => setShowExpenseModal(false)}
+                  onClick={() => setShowNewExpenseModal(false)}
                   className="px-4 py-2 bg-gray-100 rounded-lg text-gray-700 font-medium"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-amber-600 text-white rounded-lg font-semibold"
+                  className="px-4 py-2 bg-[#D97706] text-white rounded-lg font-semibold"
                 >
                   Guardar Gasto
                 </button>
@@ -3363,18 +3528,18 @@ function PurchasesModule({
         </div>
       )}
 
-      {deletePoTarget && (
+      {deletePOTarget && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl border border-gray-100">
-            <h3 className="text-base font-bold text-gray-900 mb-2">
-              ¿Eliminar orden de compra {deletePoTarget.id}?
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl">
+            <h3 className="font-bold text-gray-900 mb-2">
+              ¿Eliminar orden {deletePOTarget.id}?
             </h3>
             <p className="text-sm text-gray-600 mb-4">
-              Se eliminará esta orden de <strong>{deletePoTarget.supplier}</strong>.
+              Se eliminará esta orden de compra del historial.
             </p>
             <div className="flex justify-end gap-2">
               <button
-                onClick={() => setDeletePoTarget(null)}
+                onClick={() => setDeletePOTarget(null)}
                 className="px-3.5 py-2 text-xs font-semibold bg-gray-100 rounded-lg"
               >
                 Cancelar
@@ -3383,7 +3548,7 @@ function PurchasesModule({
                 onClick={handleConfirmDeletePO}
                 className="px-3.5 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg"
               >
-                Sí, eliminar
+                Eliminar
               </button>
             </div>
           </div>
@@ -3392,13 +3557,12 @@ function PurchasesModule({
 
       {deleteExpenseTarget && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl border border-gray-100">
-            <h3 className="text-base font-bold text-gray-900 mb-2">
-              ¿Eliminar gasto {deleteExpenseTarget.id}?
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl">
+            <h3 className="font-bold text-gray-900 mb-2">
+              ¿Eliminar gasto "{deleteExpenseTarget.concept}"?
             </h3>
             <p className="text-sm text-gray-600 mb-4">
-              Se eliminará "{deleteExpenseTarget.description}" por{' '}
-              <strong>{formatMXN(deleteExpenseTarget.amount)}</strong>.
+              Se quitará este registro de gastos operativos.
             </p>
             <div className="flex justify-end gap-2">
               <button
@@ -3411,7 +3575,7 @@ function PurchasesModule({
                 onClick={handleConfirmDeleteExpense}
                 className="px-3.5 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg"
               >
-                Sí, eliminar
+                Eliminar
               </button>
             </div>
           </div>
@@ -3422,7 +3586,7 @@ function PurchasesModule({
 }
 
 // ============================================================================
-// MÓDULO 4: PERSONAL Y CATÁLOGO DE PUESTOS (ALTA, EDICIÓN Y BAJAS)
+// MÓDULO 4: PERSONAL Y CATÁLOGO DE PUESTOS DEL TALLER
 // ============================================================================
 function EmployeesModule({
   employees,
@@ -3431,45 +3595,30 @@ function EmployeesModule({
   setJobPositions,
   notify
 }) {
-  const [subTab, setSubTab] = useState('empleados');
-
   const [showEmpModal, setShowEmpModal] = useState(false);
   const [editingEmp, setEditingEmp] = useState(null);
-  const [deleteEmpTarget, setDeleteEmpTarget] = useState(null);
-
   const [empForm, setEmpForm] = useState({
     name: '',
-    positionId: '',
+    positionId: 'POS-01',
     role: 'Maestro Hormador y Prensado',
     department: 'Producción / Taller',
-    payType: 'Sueldo Fijo Semanal',
-    rate: 2500,
+    payType: 'Destajo / Pieza',
+    rate: 85,
     hireDate: new Date().toISOString().slice(0, 10),
     phone: '',
     status: 'Activo'
   });
 
-  const [showPosModal, setShowPosModal] = useState(false);
-  const [editingPos, setEditingPos] = useState(null);
-  const [deletePosTarget, setDeletePosTarget] = useState(null);
-  const [posForm, setPosForm] = useState({
-    title: '',
-    department: 'Producción / Taller',
-    defaultPayType: 'Sueldo Fijo Semanal',
-    defaultRate: 2600,
-    description: ''
-  });
-
-  const openNewEmpModal = () => {
+  const openNewEmp = () => {
+    const firstPos = jobPositions[0];
     setEditingEmp(null);
-    const defaultPos = jobPositions[0];
     setEmpForm({
       name: '',
-      positionId: defaultPos ? defaultPos.id : '',
-      role: defaultPos ? defaultPos.title : 'Hormador de Sombreros',
-      department: defaultPos ? defaultPos.department : 'Producción / Taller',
-      payType: defaultPos ? defaultPos.defaultPayType : 'Sueldo Fijo Semanal',
-      rate: defaultPos ? defaultPos.defaultRate : 2500,
+      positionId: firstPos?.id || '',
+      role: firstPos?.title || 'Operador de Taller',
+      department: firstPos?.department || 'Producción / Taller',
+      payType: firstPos?.defaultPayType || 'Destajo / Pieza',
+      rate: firstPos?.defaultRate || 85,
       hireDate: new Date().toISOString().slice(0, 10),
       phone: '',
       status: 'Activo'
@@ -3477,116 +3626,49 @@ function EmployeesModule({
     setShowEmpModal(true);
   };
 
-  const openEditEmpModal = (emp) => {
+  const openEditEmp = (emp) => {
     setEditingEmp(emp);
-    setEmpForm({
-      ...emp,
-      hireDate: emp.hireDate || '2025-01-01',
-      positionId: emp.positionId || ''
-    });
+    setEmpForm({ ...emp });
     setShowEmpModal(true);
   };
 
-  const handleSelectPositionInEmpForm = (posId) => {
-    const foundPos = jobPositions.find((p) => p.id === posId);
-    if (foundPos) {
+  const handlePositionSelect = (posId) => {
+    const pos = jobPositions.find((p) => p.id === posId);
+    if (pos) {
       setEmpForm({
         ...empForm,
-        positionId: foundPos.id,
-        role: foundPos.title,
-        department: foundPos.department,
-        payType: foundPos.defaultPayType,
-        rate: foundPos.defaultRate
+        positionId: pos.id,
+        role: pos.title,
+        department: pos.department,
+        payType: pos.defaultPayType,
+        rate: pos.defaultRate
       });
     } else {
-      setEmpForm({ ...empForm, positionId: '' });
+      setEmpForm({ ...empForm, positionId: posId });
     }
   };
 
   const handleSaveEmp = (e) => {
     e.preventDefault();
     if (!empForm.name.trim()) return;
-
     if (editingEmp) {
       setEmployees(
-        employees.map((item) =>
-          item.id === editingEmp.id ? { ...empForm, id: editingEmp.id } : item
+        employees.map((em) =>
+          em.id === editingEmp.id ? { ...empForm, id: editingEmp.id } : em
         )
       );
-      notify(`Ficha de ${empForm.name} actualizada.`);
+      notify(`Datos de ${empForm.name} actualizados.`);
     } else {
       const created = {
         ...empForm,
-        id: `EMP-${String(employees.length + 1).padStart(2, '0')}`
+        id: `EMP-${String(employees.length + 1).padStart(2, '0')}-${String(
+          Date.now()
+        ).slice(-2)}`
       };
       setEmployees([...employees, created]);
-      notify(`${empForm.name} dado de alta en Leyenda Hats.`);
+      notify(`${empForm.name} agregado al personal.`);
     }
     setShowEmpModal(false);
-  };
-
-  const toggleStatus = (id) => {
-    setEmployees(
-      employees.map((e) =>
-        e.id === id
-          ? { ...e, status: e.status === 'Activo' ? 'Inactivo' : 'Activo' }
-          : e
-      )
-    );
-  };
-
-  const confirmDeleteEmp = () => {
-    if (!deleteEmpTarget) return;
-    setEmployees(employees.filter((e) => e.id !== deleteEmpTarget.id));
-    notify(`Trabajador ${deleteEmpTarget.name} eliminado del padrón.`);
-    setDeleteEmpTarget(null);
-  };
-
-  const openNewPosModal = () => {
-    setEditingPos(null);
-    setPosForm({
-      title: '',
-      department: 'Producción / Taller',
-      defaultPayType: 'Sueldo Fijo Semanal',
-      defaultRate: 2600,
-      description: ''
-    });
-    setShowPosModal(true);
-  };
-
-  const openEditPosModal = (pos) => {
-    setEditingPos(pos);
-    setPosForm({ ...pos });
-    setShowPosModal(true);
-  };
-
-  const handleSavePos = (e) => {
-    e.preventDefault();
-    if (!posForm.title.trim()) return;
-
-    if (editingPos) {
-      setJobPositions(
-        jobPositions.map((p) =>
-          p.id === editingPos.id ? { ...posForm, id: editingPos.id } : p
-        )
-      );
-      notify(`Puesto "${posForm.title}" actualizado.`);
-    } else {
-      const created = {
-        ...posForm,
-        id: `POS-${String(jobPositions.length + 1).padStart(2, '0')}`
-      };
-      setJobPositions([...jobPositions, created]);
-      notify(`Puesto "${posForm.title}" agregado al catálogo.`);
-    }
-    setShowPosModal(false);
-  };
-
-  const confirmDeletePos = () => {
-    if (!deletePosTarget) return;
-    setJobPositions(jobPositions.filter((p) => p.id !== deletePosTarget.id));
-    notify(`Puesto "${deletePosTarget.title}" eliminado.`);
-    setDeletePosTarget(null);
   };
 
   return (
@@ -3594,225 +3676,97 @@ function EmployeesModule({
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
-            Directorio de Personal y Puestos — Leyenda Hats
+            Personal y Puestos de Taller — Leyenda Hats
           </h1>
           <p className="text-xs text-gray-500">
-            Administra trabajadores, fechas de ingreso (antigüedad para aguinaldo) y catálogo de puestos.
+            Administra trabajadores, modalidad de pago (Destajo o Sueldo Fijo) y fechas de ingreso.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <div className="inline-flex bg-gray-100 p-1 rounded-lg border border-gray-200">
-            <button
-              onClick={() => setSubTab('empleados')}
-              className={`px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all ${
-                subTab === 'empleados'
-                  ? 'bg-[#2C7A7B] text-white shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Trabajadores ({employees.length})
-            </button>
-            <button
-              onClick={() => setSubTab('puestos')}
-              className={`px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all ${
-                subTab === 'puestos'
-                  ? 'bg-[#714B67] text-white shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Catálogo de Puestos ({jobPositions.length})
-            </button>
-          </div>
+        <button
+          onClick={openNewEmp}
+          className="bg-[#2C7A7B] hover:bg-[#236364] text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Nuevo Trabajador</span>
+        </button>
+      </div>
 
-          {subTab === 'empleados' ? (
-            <button
-              onClick={openNewEmpModal}
-              className="bg-[#2C7A7B] hover:bg-[#236364] text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Alta de Trabajador</span>
-            </button>
-          ) : (
-            <button
-              onClick={openNewPosModal}
-              className="bg-[#714B67] hover:bg-[#5c3c53] text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Nuevo Puesto</span>
-            </button>
-          )}
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
+                <th className="py-3 px-4">Trabajador</th>
+                <th className="py-3 px-4">Puesto / Área</th>
+                <th className="py-3 px-4">Esquema de Pago</th>
+                <th className="py-3 px-4 text-right">Tarifa / Sueldo</th>
+                <th className="py-3 px-4 text-center">Estado</th>
+                <th className="py-3 px-4 text-right">Editar</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {employees.map((emp) => (
+                <tr key={emp.id} className="hover:bg-gray-50">
+                  <td className="py-3 px-4">
+                    <p className="font-bold text-gray-900">{emp.name}</p>
+                    <p className="text-xs text-gray-400">
+                      Tel: {emp.phone || 'N/A'} • Ingreso: {emp.hireDate}
+                    </p>
+                  </td>
+                  <td className="py-3 px-4">
+                    <p className="font-medium text-gray-800">{emp.role}</p>
+                    <p className="text-xs text-gray-400">{emp.department}</p>
+                  </td>
+                  <td className="py-3 px-4">
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+                        emp.payType === 'Destajo / Pieza'
+                          ? 'bg-purple-100 text-purple-800'
+                          : 'bg-blue-100 text-blue-800'
+                      }`}
+                    >
+                      {emp.payType}
+                    </span>
+                  </td>
+                  <td className="py-3 px-4 text-right font-bold text-gray-900">
+                    {formatMXN(emp.rate)}
+                    <span className="text-[11px] font-normal text-gray-400">
+                      {emp.payType === 'Destajo / Pieza' ? '/pza' : '/sem'}
+                    </span>
+                  </td>
+                  <td className="py-3 px-4 text-center">
+                    <span
+                      className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                        emp.status === 'Activo'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-gray-200 text-gray-600'
+                      }`}
+                    >
+                      {emp.status}
+                    </span>
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    <button
+                      onClick={() => openEditEmp(emp)}
+                      className="p-1.5 text-gray-500 hover:text-[#2C7A7B] rounded hover:bg-gray-100"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
 
-      {subTab === 'empleados' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {employees.map((emp) => (
-            <div
-              key={emp.id}
-              className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex flex-col justify-between space-y-4"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-full bg-[#714B67] text-white font-bold flex items-center justify-center text-base shrink-0">
-                    {emp.name
-                      .split(' ')
-                      .slice(0, 2)
-                      .map((n) => n[0])
-                      .join('')}
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-gray-900">{emp.name}</h3>
-                    <p className="text-xs font-medium text-[#017E84]">{emp.role}</p>
-                    <p className="text-[11px] text-gray-400">
-                      {emp.department} • Ingreso: {emp.hireDate || '2025-01-01'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => openEditEmpModal(emp)}
-                    title="Editar trabajador"
-                    className="p-1.5 text-gray-400 hover:text-[#017E84] hover:bg-gray-100 rounded-lg"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => setDeleteEmpTarget(emp)}
-                    title="Eliminar trabajador"
-                    className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-gray-100 rounded-lg"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="bg-gray-50 p-3 rounded-lg text-xs space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Esquema de Pago:</span>
-                  <span className="font-semibold text-gray-800">{emp.payType}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Tabulador:</span>
-                  <span className="font-bold text-gray-900">
-                    {formatMXN(emp.rate)}{' '}
-                    {emp.payType === 'Destajo / Pieza' ? '/ sombrero' : '/ semana'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Teléfono:</span>
-                  <span className="text-gray-700">{emp.phone || 'N/A'}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <span
-                  className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                    emp.status === 'Activo'
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : 'bg-gray-200 text-gray-600'
-                  }`}
-                >
-                  {emp.status}
-                </span>
-                <button
-                  onClick={() => toggleStatus(emp.id)}
-                  className="text-xs font-semibold text-gray-600 hover:text-[#714B67] underline"
-                >
-                  {emp.status === 'Activo' ? 'Dar de baja temporal' : 'Reactivar'}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {subTab === 'puestos' && (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
-                  <th className="py-3 px-4">Puesto / Especialidad</th>
-                  <th className="py-3 px-4">Área / Departamento</th>
-                  <th className="py-3 px-4">Esquema Base</th>
-                  <th className="py-3 px-4 text-right">Tabulador Sugerido</th>
-                  <th className="py-3 px-4 text-center">Personal Asignado</th>
-                  <th className="py-3 px-4 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {jobPositions.map((pos) => {
-                  const assignedCount = employees.filter(
-                    (e) => e.role === pos.title || e.positionId === pos.id
-                  ).length;
-                  return (
-                    <tr key={pos.id} className="hover:bg-gray-50">
-                      <td className="py-3 px-4">
-                        <p className="font-bold text-gray-900 flex items-center gap-1.5">
-                          <Briefcase className="w-4 h-4 text-[#714B67]" />
-                          {pos.title}
-                        </p>
-                        <p className="text-xs text-gray-500">{pos.description}</p>
-                      </td>
-                      <td className="py-3 px-4 text-xs font-medium text-gray-700">
-                        {pos.department}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span
-                          className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
-                            pos.defaultPayType === 'Destajo / Pieza'
-                              ? 'bg-purple-100 text-[#714B67]'
-                              : 'bg-teal-100 text-[#017E84]'
-                          }`}
-                        >
-                          {pos.defaultPayType}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right font-bold text-gray-900">
-                        {formatMXN(pos.defaultRate)}{' '}
-                        <span className="text-xs font-normal text-gray-500">
-                          {pos.defaultPayType === 'Destajo / Pieza' ? '/ pza' : '/ sem'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <span className="bg-gray-100 text-gray-800 font-bold text-xs px-2.5 py-1 rounded-full">
-                          {assignedCount}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            onClick={() => openEditPosModal(pos)}
-                            className="p-2 text-gray-500 hover:text-[#017E84] rounded-lg hover:bg-gray-100"
-                            title="Editar puesto"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => setDeletePosTarget(pos)}
-                            className="p-2 text-gray-500 hover:text-red-600 rounded-lg hover:bg-gray-100"
-                            title="Eliminar puesto"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
       {showEmpModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b pb-3 mb-4">
               <h3 className="text-lg font-bold text-gray-900">
-                {editingEmp ? 'Editar Ficha de Trabajador' : 'Registrar Trabajador'}
+                {editingEmp ? 'Editar Trabajador' : 'Registrar Nuevo Trabajador'}
               </h3>
               <button
                 onClick={() => setShowEmpModal(false)}
@@ -3822,7 +3776,7 @@ function EmployeesModule({
               </button>
             </div>
 
-            <form onSubmit={handleSaveEmp} className="space-y-4 text-sm">
+            <form onSubmit={handleSaveEmp} className="space-y-3 text-sm">
               <div>
                 <label className="block font-semibold text-gray-700 mb-1">
                   Nombre Completo *
@@ -3830,7 +3784,6 @@ function EmployeesModule({
                 <input
                   type="text"
                   required
-                  placeholder="Ej. Juan Carlos Hernández"
                   value={empForm.name}
                   onChange={(e) =>
                     setEmpForm({ ...empForm, name: e.target.value })
@@ -3841,50 +3794,19 @@ function EmployeesModule({
 
               <div>
                 <label className="block font-semibold text-gray-700 mb-1">
-                  Seleccionar Puesto del Catálogo
+                  Puesto Base
                 </label>
                 <select
                   value={empForm.positionId}
-                  onChange={(e) => handleSelectPositionInEmpForm(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 bg-gray-50"
+                  onChange={(e) => handlePositionSelect(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
                 >
-                  <option value="">-- Puesto personalizado --</option>
-                  {jobPositions.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.title} ({p.department})
+                  {jobPositions.map((pos) => (
+                    <option key={pos.id} value={pos.id}>
+                      {pos.title}
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Nombre del Puesto *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={empForm.role}
-                    onChange={(e) =>
-                      setEmpForm({ ...empForm, role: e.target.value })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Área / Departamento
-                  </label>
-                  <input
-                    type="text"
-                    value={empForm.department}
-                    onChange={(e) =>
-                      setEmpForm({ ...empForm, department: e.target.value })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -3899,26 +3821,25 @@ function EmployeesModule({
                     }
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   >
-                    <option value="Sueldo Fijo Semanal">Sueldo Fijo Semanal</option>
                     <option value="Destajo / Pieza">Destajo / Pieza</option>
+                    <option value="Sueldo Fijo Semanal">
+                      Sueldo Fijo Semanal
+                    </option>
                   </select>
                 </div>
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    {empForm.payType === 'Destajo / Pieza'
-                      ? 'Tarifa x Pieza ($)'
-                      : 'Sueldo Semanal ($)'}
+                    Tarifa / Sueldo ($)
                   </label>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
-                    required
                     value={empForm.rate}
                     onChange={(e) =>
                       setEmpForm({ ...empForm, rate: Number(e.target.value) })
                     }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold"
                   />
                 </div>
               </div>
@@ -3926,31 +3847,31 @@ function EmployeesModule({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Fecha de Ingreso *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={empForm.hireDate}
-                    onChange={(e) =>
-                      setEmpForm({ ...empForm, hireDate: e.target.value })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
                     Teléfono
                   </label>
                   <input
                     type="text"
-                    placeholder="476-000-0000"
                     value={empForm.phone}
                     onChange={(e) =>
                       setEmpForm({ ...empForm, phone: e.target.value })
                     }
                     className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Estado
+                  </label>
+                  <select
+                    value={empForm.status}
+                    onChange={(e) =>
+                      setEmpForm({ ...empForm, status: e.target.value })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  >
+                    <option value="Activo">Activo</option>
+                    <option value="Inactivo">Inactivo</option>
+                  </select>
                 </div>
               </div>
 
@@ -3966,187 +3887,10 @@ function EmployeesModule({
                   type="submit"
                   className="px-4 py-2 bg-[#2C7A7B] text-white rounded-lg font-semibold"
                 >
-                  Guardar Trabajador
+                  Guardar
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {showPosModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b pb-3 mb-4">
-              <h3 className="text-lg font-bold text-gray-900">
-                {editingPos ? 'Editar Puesto' : 'Nuevo Puesto de Taller / Oficina'}
-              </h3>
-              <button
-                onClick={() => setShowPosModal(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSavePos} className="space-y-4 text-sm">
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Nombre del Puesto *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ej. Cortador de Ala y Ribete"
-                  value={posForm.title}
-                  onChange={(e) =>
-                    setPosForm({ ...posForm, title: e.target.value })
-                  }
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Área / Departamento
-                </label>
-                <select
-                  value={posForm.department}
-                  onChange={(e) =>
-                    setPosForm({ ...posForm, department: e.target.value })
-                  }
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                >
-                  <option value="Producción / Taller">Producción / Taller</option>
-                  <option value="Confección">Confección</option>
-                  <option value="Acabados">Acabados</option>
-                  <option value="Comercial / Almacén">Comercial / Almacén</option>
-                  <option value="Administración">Administración</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Esquema Base
-                  </label>
-                  <select
-                    value={posForm.defaultPayType}
-                    onChange={(e) =>
-                      setPosForm({ ...posForm, defaultPayType: e.target.value })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  >
-                    <option value="Sueldo Fijo Semanal">Sueldo Fijo Semanal</option>
-                    <option value="Destajo / Pieza">Destajo / Pieza</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Tabulador Base ($)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    required
-                    value={posForm.defaultRate}
-                    onChange={(e) =>
-                      setPosForm({
-                        ...posForm,
-                        defaultRate: Number(e.target.value)
-                      })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Descripción de Actividades
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ej. Recorte de falda con plantilla y lijado"
-                  value={posForm.description}
-                  onChange={(e) =>
-                    setPosForm({ ...posForm, description: e.target.value })
-                  }
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setShowPosModal(false)}
-                  className="px-4 py-2 bg-gray-100 rounded-lg text-gray-700 font-medium"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[#714B67] text-white rounded-lg font-semibold"
-                >
-                  Guardar Puesto
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {deleteEmpTarget && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl">
-            <h3 className="font-bold text-gray-900 mb-2">
-              ¿Eliminar a {deleteEmpTarget.name}?
-            </h3>
-            <p className="text-sm text-gray-600 mb-4">
-              Se eliminará este trabajador de la lista de personal.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setDeleteEmpTarget(null)}
-                className="px-3 py-1.5 text-sm bg-gray-100 rounded-lg"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={confirmDeleteEmp}
-                className="px-3 py-1.5 text-sm bg-red-600 text-white rounded-lg font-semibold"
-              >
-                Eliminar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {deletePosTarget && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl">
-            <h3 className="font-bold text-gray-900 mb-2">
-              ¿Eliminar el puesto "{deletePosTarget.title}"?
-            </h3>
-            <p className="text-sm text-gray-600 mb-4">
-              Los trabajadores que ya tienen este puesto conservarán su ficha.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setDeletePosTarget(null)}
-                className="px-3 py-1.5 text-sm bg-gray-100 rounded-lg"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={confirmDeletePos}
-                className="px-3 py-1.5 text-sm bg-red-600 text-white rounded-lg font-semibold"
-              >
-                Eliminar
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -4155,447 +3899,193 @@ function EmployeesModule({
 }
 
 // ============================================================================
-// MÓDULO 5: CONTROL DE ASISTENCIA DIARIA Y RESUMEN SEMANAL
+// MÓDULO 5: PASE DE LISTA Y ASISTENCIA DIARIA
 // ============================================================================
 function AttendanceModule({ attendance, setAttendance, employees, notify }) {
-  const getTodayStr = () => {
+  const getTodayISO = () => {
     const now = new Date();
     const offset = now.getTimezoneOffset() * 60000;
     return new Date(now.getTime() - offset).toISOString().slice(0, 10);
   };
 
-  const [selectedDate, setSelectedDate] = useState(getTodayStr);
-  const [viewMode, setViewMode] = useState('diario');
-
-  const shiftDate = (days) => {
-    const base = new Date(`${selectedDate}T12:00:00`);
-    base.setDate(base.getDate() + days);
-    const offset = base.getTimezoneOffset() * 60000;
-    setSelectedDate(new Date(base.getTime() - offset).toISOString().slice(0, 10));
-  };
-
-  const formatDateSpanish = (dateStr) => {
-    const d = new Date(`${dateStr}T12:00:00`);
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString('es-MX', {
-      weekday: 'long',
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    });
-  };
-
+  const [selectedDate, setSelectedDate] = useState(getTodayISO);
   const activeEmployees = employees.filter((e) => e.status === 'Activo');
 
-  const getRecord = (employeeId, dateStr) => {
-    return attendance.find(
-      (a) => a.employeeId === employeeId && a.date === dateStr
-    );
+  const shiftDate = (days) => {
+    const d = new Date(`${selectedDate}T12:00:00`);
+    d.setDate(d.getDate() + days);
+    const offset = d.getTimezoneOffset() * 60000;
+    setSelectedDate(new Date(d.getTime() - offset).toISOString().slice(0, 10));
   };
 
-  const setEmployeeAttendance = (employeeId, status, customCheckIn) => {
-    const existing = getRecord(employeeId, selectedDate);
-    const defaultCheckIn =
-      status === 'Presente'
-        ? '08:00'
-        : status === 'Retardo'
-        ? '08:25'
-        : '';
+  const getStatusFor = (empId) => {
+    const found = attendance.find(
+      (a) => a.employeeId === empId && a.date === selectedDate
+    );
+    return found ? found.status : 'Sin registrar';
+  };
 
-    const nextRecord = {
-      id: existing ? existing.id : `ATT-${Date.now()}-${employeeId}`,
-      employeeId,
-      date: selectedDate,
-      status,
-      checkIn:
-        customCheckIn !== undefined
-          ? customCheckIn
-          : existing?.checkIn && status !== 'Falta' && status !== 'Permiso'
-          ? existing.checkIn
-          : defaultCheckIn,
-      notes: existing?.notes || ''
-    };
-
-    if (existing) {
-      setAttendance(
-        attendance.map((a) => (a.id === existing.id ? nextRecord : a))
-      );
+  const setEmployeeAttendance = (empId, status) => {
+    const existingIdx = attendance.findIndex(
+      (a) => a.employeeId === empId && a.date === selectedDate
+    );
+    if (existingIdx >= 0) {
+      const updated = [...attendance];
+      updated[existingIdx] = { ...updated[existingIdx], status };
+      setAttendance(updated);
     } else {
-      setAttendance([...attendance, nextRecord]);
-    }
-  };
-
-  const updateCheckInTime = (employeeId, newTime) => {
-    const existing = getRecord(employeeId, selectedDate);
-    if (!existing) {
-      setEmployeeAttendance(employeeId, 'Presente', newTime);
-      return;
-    }
-    setAttendance(
-      attendance.map((a) =>
-        a.id === existing.id ? { ...a, checkIn: newTime } : a
-      )
-    );
-  };
-
-  const markAllPresentToday = () => {
-    let nextList = [...attendance];
-    activeEmployees.forEach((emp) => {
-      const idx = nextList.findIndex(
-        (a) => a.employeeId === emp.id && a.date === selectedDate
-      );
-      if (idx >= 0) {
-        nextList[idx] = {
-          ...nextList[idx],
-          status: 'Presente',
-          checkIn: nextList[idx].checkIn || '08:00'
-        };
-      } else {
-        nextList.push({
-          id: `ATT-${Date.now()}-${emp.id}`,
-          employeeId: emp.id,
+      setAttendance([
+        ...attendance,
+        {
+          id: `ATT-${Date.now()}-${empId}`,
+          employeeId: empId,
           date: selectedDate,
-          status: 'Presente',
-          checkIn: '08:00',
-          notes: ''
-        });
-      }
-    });
-    setAttendance(nextList);
-    notify(`Asistencia completa registrada para el día ${selectedDate}.`);
+          status
+        }
+      ]);
+    }
   };
 
-  const weekDates = useMemo(() => {
-    const base = new Date(`${selectedDate}T12:00:00`);
-    const result = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(base);
-      d.setDate(base.getDate() - i);
-      const offset = d.getTimezoneOffset() * 60000;
-      result.push(new Date(d.getTime() - offset).toISOString().slice(0, 10));
-    }
-    return result;
-  }, [selectedDate]);
-
-  const dailyStats = useMemo(() => {
-    let presentes = 0;
-    let retardos = 0;
-    let faltas = 0;
-    let permisos = 0;
-    activeEmployees.forEach((emp) => {
-      const rec = getRecord(emp.id, selectedDate);
-      if (!rec) return;
-      if (rec.status === 'Presente') presentes++;
-      else if (rec.status === 'Retardo') retardos++;
-      else if (rec.status === 'Falta') faltas++;
-      else if (rec.status === 'Permiso') permisos++;
-    });
-    return { presentes, retardos, faltas, permisos };
-  }, [attendance, selectedDate, activeEmployees]);
+  const markAllPresent = () => {
+    const filtered = attendance.filter((a) => a.date !== selectedDate);
+    const created = activeEmployees.map((emp) => ({
+      id: `ATT-${Date.now()}-${emp.id}`,
+      employeeId: emp.id,
+      date: selectedDate,
+      status: 'Presente'
+    }));
+    setAttendance([...filtered, ...created]);
+    notify(`Asistencia completa registrada para el ${selectedDate}.`);
+  };
 
   return (
     <div className="space-y-5">
-      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
-            Registro de Asistencia — Leyenda Hats
+            Pase de Lista y Asistencia — Leyenda Hats
           </h1>
-          <p className="text-xs text-gray-500 capitalize">
-            Fecha seleccionada:{' '}
-            <strong className="text-[#714B67]">
-              {formatDateSpanish(selectedDate)}
-            </strong>
+          <p className="text-xs text-gray-500">
+            Registra asistencias, retardos y faltas diarias vinculadas a la nómina semanal.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex bg-gray-100 p-1 rounded-lg border border-gray-200">
-            <button
-              onClick={() => setViewMode('diario')}
-              className={`px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all ${
-                viewMode === 'diario'
-                  ? 'bg-[#714B67] text-white shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Pase de Lista Diario
-            </button>
-            <button
-              onClick={() => setViewMode('resumen')}
-              className={`px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all ${
-                viewMode === 'resumen'
-                  ? 'bg-[#017E84] text-white shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Resumen Semanal (7 días)
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1 bg-gray-50 border border-gray-300 rounded-lg p-1">
-            <button
-              type="button"
-              onClick={() => shiftDate(-1)}
-              title="Día anterior"
-              className="px-2 py-1 text-xs font-bold text-gray-700 hover:bg-gray-200 rounded"
-            >
-              ◀ Ant.
-            </button>
-            <div className="flex items-center gap-1 px-1.5">
-              <Calendar className="w-3.5 h-3.5 text-[#714B67]" />
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-                className="text-xs sm:text-sm font-bold text-gray-800 bg-transparent focus:outline-none"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => shiftDate(1)}
-              title="Día siguiente"
-              className="px-2 py-1 text-xs font-bold text-gray-700 hover:bg-gray-200 rounded"
-            >
-              Sig. ▶
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedDate(getTodayStr())}
-              className="ml-1 px-2.5 py-1 text-xs font-bold bg-[#714B67] text-white rounded hover:bg-[#5c3c53]"
-            >
-              Hoy
-            </button>
-          </div>
+          <button
+            onClick={() => shiftDate(-1)}
+            className="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-xs font-bold"
+          >
+            ◀ Ant.
+          </button>
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="border border-gray-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-bold"
+          />
+          <button
+            onClick={() => shiftDate(1)}
+            className="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-xs font-bold"
+          >
+            Sig. ▶
+          </button>
+          <button
+            onClick={() => setSelectedDate(getTodayISO())}
+            className="px-2.5 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-xs font-bold"
+          >
+            Hoy
+          </button>
+          <button
+            onClick={markAllPresent}
+            className="bg-[#2563EB] hover:bg-[#1d4ed8] text-white px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            <span>Todos Presentes</span>
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm">
-          <span className="text-xs font-bold text-emerald-700 uppercase">
-            Presentes
-          </span>
-          <p className="text-2xl font-extrabold text-gray-900 mt-1">
-            {dailyStats.presentes} / {activeEmployees.length}
-          </p>
-        </div>
-        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm">
-          <span className="text-xs font-bold text-amber-600 uppercase">
-            Retardos
-          </span>
-          <p className="text-2xl font-extrabold text-gray-900 mt-1">
-            {dailyStats.retardos}
-          </p>
-        </div>
-        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm">
-          <span className="text-xs font-bold text-red-600 uppercase">Faltas</span>
-          <p className="text-2xl font-extrabold text-gray-900 mt-1">
-            {dailyStats.faltas}
-          </p>
-        </div>
-        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm">
-          <span className="text-xs font-bold text-blue-600 uppercase">
-            Permisos
-          </span>
-          <p className="text-2xl font-extrabold text-gray-900 mt-1">
-            {dailyStats.permisos}
-          </p>
-        </div>
-      </div>
-
-      {viewMode === 'diario' && (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-gray-50/70">
-            <span className="text-sm font-bold text-gray-800">
-              Pase de Lista: {formatDateSpanish(selectedDate)}
-            </span>
-            <button
-              onClick={markAllPresentToday}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Marcar Todos Presentes Hoy</span>
-            </button>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
-                  <th className="py-3 px-4">Trabajador</th>
-                  <th className="py-3 px-4">Puesto / Área</th>
-                  <th className="py-3 px-4 text-center">Hora Entrada</th>
-                  <th className="py-3 px-4 text-center">Estatus de Asistencia</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {activeEmployees.map((emp) => {
-                  const rec = getRecord(emp.id, selectedDate);
-                  const currentStatus = rec?.status || 'Sin registro';
-                  return (
-                    <tr key={emp.id} className="hover:bg-gray-50">
-                      <td className="py-3 px-4 font-bold text-gray-900">
-                        {emp.name}
-                      </td>
-                      <td className="py-3 px-4 text-xs text-gray-600">
-                        {emp.role}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        {currentStatus === 'Presente' ||
-                        currentStatus === 'Retardo' ? (
-                          <div className="inline-flex items-center gap-1 border border-gray-300 rounded px-2 py-1 bg-white">
-                            <Clock className="w-3.5 h-3.5 text-gray-400" />
-                            <input
-                              type="time"
-                              value={rec?.checkIn || '08:00'}
-                              onChange={(e) =>
-                                updateCheckInTime(emp.id, e.target.value)
-                              }
-                              className="text-xs font-semibold text-gray-800 focus:outline-none"
-                            />
-                          </div>
-                        ) : (
-                          <span className="text-xs text-gray-400">—</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-wrap items-center justify-center gap-1.5">
-                          {[
-                            {
-                              label: 'Presente',
-                              activeClass:
-                                'bg-emerald-600 text-white border-emerald-600'
-                            },
-                            {
-                              label: 'Retardo',
-                              activeClass:
-                                'bg-amber-500 text-white border-amber-500'
-                            },
-                            {
-                              label: 'Falta',
-                              activeClass:
-                                'bg-red-600 text-white border-red-600'
-                            },
-                            {
-                              label: 'Permiso',
-                              activeClass:
-                                'bg-blue-600 text-white border-blue-600'
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
+                <th className="py-3 px-4">Trabajador</th>
+                <th className="py-3 px-4">Puesto</th>
+                <th className="py-3 px-4 text-center">Estado ({selectedDate})</th>
+                <th className="py-3 px-4 text-right">Marcar Asistencia</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {activeEmployees.map((emp) => {
+                const st = getStatusFor(emp.id);
+                return (
+                  <tr key={emp.id} className="hover:bg-gray-50">
+                    <td className="py-3 px-4 font-bold text-gray-900">
+                      {emp.name}
+                    </td>
+                    <td className="py-3 px-4 text-xs text-gray-500">
+                      {emp.role}
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      <span
+                        className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                          st === 'Presente'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : st === 'Retardo'
+                            ? 'bg-amber-100 text-amber-800'
+                            : st === 'Falta'
+                            ? 'bg-red-100 text-red-700'
+                            : 'bg-gray-100 text-gray-500'
+                        }`}
+                      >
+                        {st}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <div className="inline-flex gap-1.5">
+                        {['Presente', 'Retardo', 'Falta'].map((option) => (
+                          <button
+                            key={option}
+                            onClick={() =>
+                              setEmployeeAttendance(emp.id, option)
                             }
-                          ].map((btn) => {
-                            const isActive = currentStatus === btn.label;
-                            return (
-                              <button
-                                key={btn.label}
-                                onClick={() =>
-                                  setEmployeeAttendance(emp.id, btn.label)
-                                }
-                                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                                  isActive
-                                    ? btn.activeClass
-                                    : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-100'
-                                }`}
-                              >
-                                {btn.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            className={`px-2.5 py-1 rounded text-xs font-bold border transition-colors ${
+                              st === option
+                                ? option === 'Presente'
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : option === 'Retardo'
+                                  ? 'bg-amber-500 text-white border-amber-500'
+                                  : 'bg-red-600 text-white border-red-600'
+                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'
+                            }`}
+                          >
+                            {option}
+                          </button>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
-      )}
-
-      {viewMode === 'resumen' && (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-gray-200 bg-gray-50/70">
-            <span className="text-sm font-bold text-gray-800">
-              Sábana de Asistencia (Últimos 7 días hasta {selectedDate})
-            </span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-200 uppercase text-gray-500 font-bold">
-                  <th className="py-3 px-4">Trabajador</th>
-                  {weekDates.map((d) => (
-                    <th key={d} className="py-3 px-2 text-center">
-                      {d.slice(5)}
-                    </th>
-                  ))}
-                  <th className="py-3 px-3 text-center text-emerald-700">
-                    Asist.
-                  </th>
-                  <th className="py-3 px-3 text-center text-red-600">Faltas</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {activeEmployees.map((emp) => {
-                  let countPres = 0;
-                  let countFaltas = 0;
-                  return (
-                    <tr key={emp.id} className="hover:bg-gray-50">
-                      <td className="py-3 px-4 font-bold text-gray-900">
-                        {emp.name}
-                      </td>
-                      {weekDates.map((d) => {
-                        const r = getRecord(emp.id, d);
-                        if (r?.status === 'Presente' || r?.status === 'Retardo')
-                          countPres++;
-                        if (r?.status === 'Falta') countFaltas++;
-                        return (
-                          <td key={d} className="py-3 px-2 text-center">
-                            {!r ? (
-                              <span className="text-gray-300">·</span>
-                            ) : r.status === 'Presente' ? (
-                              <span className="inline-block w-6 h-6 leading-6 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                                P
-                              </span>
-                            ) : r.status === 'Retardo' ? (
-                              <span className="inline-block w-6 h-6 leading-6 rounded-full bg-amber-100 text-amber-800 font-bold">
-                                R
-                              </span>
-                            ) : r.status === 'Falta' ? (
-                              <span className="inline-block w-6 h-6 leading-6 rounded-full bg-red-100 text-red-700 font-bold">
-                                F
-                              </span>
-                            ) : (
-                              <span className="inline-block w-6 h-6 leading-6 rounded-full bg-blue-100 text-blue-700 font-bold">
-                                J
-                              </span>
-                            )}
-                          </td>
-                        );
-                      })}
-                      <td className="py-3 px-3 text-center font-extrabold text-emerald-700">
-                        {countPres}
-                      </td>
-                      <td className="py-3 px-3 text-center font-extrabold text-red-600">
-                        {countFaltas}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 }
 
 // ============================================================================
-// MÓDULO 6: NÓMINA SEMANAL (ETIQUETA TÉRMICA) Y AGUINALDO (LFT MÉXICO)
+// MÓDULO 6: NÓMINA SEMANAL (FRACCIONES POR DESTAJO + ETIQUETA TÉRMICA) Y AGUINALDO
 // ============================================================================
 function PayrollModule({
   payrolls,
   setPayrolls,
   employees,
   attendance,
+  processes,
+  setProcesses,
   loans,
   setLoans,
   notify
@@ -4613,6 +4103,12 @@ function PayrollModule({
   const [weekLabelInput, setWeekLabelInput] = useState('');
   const [deletePayrollTarget, setDeletePayrollTarget] = useState(null);
 
+  const [showProcessCatalogModal, setShowProcessCatalogModal] = useState(false);
+  const [newProcName, setNewProcName] = useState('');
+  const [newProcRate, setNewProcRate] = useState(15);
+
+  const [pieceworkModalEmpId, setPieceworkModalEmpId] = useState(null);
+
   const [aguinaldoYear, setAguinaldoYear] = useState(new Date().getFullYear());
   const [aguinaldoOverrides, setAguinaldoOverrides] = useState({});
   const [aguinaldoReceiptModal, setAguinaldoReceiptModal] = useState(null);
@@ -4621,150 +4117,114 @@ function PayrollModule({
     payrolls.find((p) => p.id === selectedPayrollId) ||
     payrolls[payrolls.length - 1];
 
-  const toLocalISO = (d) => {
-    const offset = d.getTimezoneOffset() * 60000;
-    return new Date(d.getTime() - offset).toISOString().slice(0, 10);
+  const toLocalISO = (dateObj) => {
+    const offset = dateObj.getTimezoneOffset() * 60000;
+    return new Date(dateObj.getTime() - offset).toISOString().slice(0, 10);
   };
 
-  const getISOWeekNumber = (dateObj) => {
-    const d = new Date(
-      Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate())
-    );
-    const dayNum = d.getUTCDay() || 7;
-    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-    return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
-  };
-
-  const buildPeriodLabel = (startStr, endStr) => {
-    const s = new Date(`${startStr}T12:00:00`);
-    const e = new Date(`${endStr}T12:00:00`);
-    if (isNaN(s.getTime()) || isNaN(e.getTime()))
-      return `${startStr} al ${endStr}`;
-    const wk = getISOWeekNumber(s);
-    const sFmt = s.toLocaleDateString('es-MX', {
-      day: '2-digit',
-      month: 'short'
-    });
-    const eFmt = e.toLocaleDateString('es-MX', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    });
-    return `Semana ${wk} (${sFmt} al ${eFmt})`;
+  const buildPeriodLabel = (startISO, endISO) => {
+    if (!startISO || !endISO) return 'Semana Nueva';
+    const s = new Date(`${startISO}T12:00:00`);
+    const e = new Date(`${endISO}T12:00:00`);
+    const fmt = (d) =>
+      d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' });
+    return `Semana (${fmt(s)} al ${fmt(e)} ${e.getFullYear()})`;
   };
 
   const openNewWeekModal = () => {
-    let startDate = new Date();
-    if (currentPayroll?.endDate) {
-      startDate = new Date(`${currentPayroll.endDate}T12:00:00`);
-      startDate.setDate(startDate.getDate() + 1);
-    } else {
-      const day = startDate.getDay();
-      const diffToMonday = day === 0 ? -6 : 1 - day;
-      startDate.setDate(startDate.getDate() + diffToMonday);
-    }
-    const endDate = new Date(startDate);
-    endDate.setDate(startDate.getDate() + 5);
+    const today = new Date();
+    const day = today.getDay();
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    const monday = new Date(today);
+    monday.setDate(today.getDate() + diffToMonday);
+    const saturday = new Date(monday);
+    saturday.setDate(monday.getDate() + 5);
 
-    const startStr = toLocalISO(startDate);
-    const endStr = toLocalISO(endDate);
-    setWeekStartInput(startStr);
-    setWeekEndInput(endStr);
-    setWeekLabelInput(buildPeriodLabel(startStr, endStr));
+    const startISO = toLocalISO(monday);
+    const endISO = toLocalISO(saturday);
+    setWeekStartInput(startISO);
+    setWeekEndInput(endISO);
+    setWeekLabelInput(buildPeriodLabel(startISO, endISO));
     setShowNewWeekModal(true);
   };
 
-  const handleWeekDatesChange = (newStart, newEnd) => {
-    setWeekStartInput(newStart);
-    setWeekEndInput(newEnd);
-    if (newStart && newEnd) {
-      setWeekLabelInput(buildPeriodLabel(newStart, newEnd));
-    }
+  const handleWeekDatesChange = (startISO, endISO) => {
+    setWeekStartInput(startISO);
+    setWeekEndInput(endISO);
+    setWeekLabelInput(buildPeriodLabel(startISO, endISO));
   };
 
   const handleCreateNewWeek = (e) => {
     e.preventDefault();
-    if (!weekStartInput || !weekEndInput) return;
-    const sObj = new Date(`${weekStartInput}T12:00:00`);
-    const wkNum = getISOWeekNumber(sObj);
-    const yearNum = sObj.getFullYear();
-    const newId = `NOM-${yearNum}-W${String(wkNum).padStart(2, '0')}-${String(
-      Date.now()
-    ).slice(-2)}`;
     const activeEmps = employees.filter((emp) => emp.status === 'Activo');
+    const entries = activeEmps.map((emp) => {
+      const empAtt = attendance.filter(
+        (a) =>
+          a.employeeId === emp.id &&
+          a.date >= weekStartInput &&
+          a.date <= weekEndInput
+      );
+      const faltas = empAtt.filter((a) => a.status === 'Falta').length;
+      const attended = empAtt.filter(
+        (a) => a.status === 'Presente' || a.status === 'Retardo'
+      ).length;
 
-    const newPayroll = {
-      id: newId,
+      const empActiveLoans = (loans || []).filter(
+        (l) => l.employeeId === emp.id && l.status === 'Activo'
+      );
+      const loanDeduction = empActiveLoans.reduce((sum, l) => {
+        const remaining = Math.max(0, l.totalAmount - l.paidAmount);
+        if (l.fullOnSaturday !== false) return sum + remaining;
+        return sum + Math.min(remaining, l.weeklyDeduction || remaining);
+      }, 0);
+
+      const absenceDeduction =
+        emp.payType === 'Sueldo Fijo Semanal'
+          ? Math.round(faltas * (emp.rate / 6))
+          : 0;
+
+      return {
+        employeeId: emp.id,
+        unitsWorked:
+          emp.payType === 'Destajo / Pieza'
+            ? 0
+            : attended > 0
+            ? Math.min(6, attended)
+            : 6,
+        processCounts: {},
+        bonus: 0,
+        absenceDeduction,
+        loanDeduction,
+        deductions: absenceDeduction + loanDeduction
+      };
+    });
+
+    const newWeek = {
+      id: `PAY-${Date.now().toString().slice(-6)}`,
+      period: weekLabelInput.trim() || buildPeriodLabel(weekStartInput, weekEndInput),
       startDate: weekStartInput,
       endDate: weekEndInput,
-      period:
-        weekLabelInput.trim() || buildPeriodLabel(weekStartInput, weekEndInput),
       status: 'Borrador',
-      entries: activeEmps.map((emp) => {
-        const rangeAtt = attendance.filter(
-          (a) =>
-            a.employeeId === emp.id &&
-            a.date >= weekStartInput &&
-            a.date <= weekEndInput
-        );
-        const attended = rangeAtt.filter(
-          (a) => a.status === 'Presente' || a.status === 'Retardo'
-        ).length;
-        const faltas = rangeAtt.filter((a) => a.status === 'Falta').length;
-        const dailyRate = emp.rate / 6;
-        const absenceDeduction =
-          emp.payType === 'Sueldo Fijo Semanal' && faltas > 0
-            ? Math.round(faltas * dailyRate)
-            : 0;
-
-        const empActiveLoans = (loans || []).filter(
-          (l) => l.employeeId === emp.id && l.status === 'Activo'
-        );
-        const loanDeduction = empActiveLoans.reduce((sum, l) => {
-          const remaining = Math.max(0, l.totalAmount - l.paidAmount);
-          if (l.fullOnSaturday !== false) return sum + remaining;
-          return sum + Math.min(remaining, l.weeklyDeduction || remaining);
-        }, 0);
-
-        return {
-          employeeId: emp.id,
-          unitsWorked:
-            emp.payType === 'Destajo / Pieza'
-              ? 35
-              : attended > 0
-              ? Math.min(6, attended)
-              : 6,
-          bonus: 0,
-          absenceDeduction,
-          loanDeduction,
-          deductions: absenceDeduction + loanDeduction
-        };
-      })
+      entries
     };
 
-    setPayrolls([...payrolls, newPayroll]);
-    setSelectedPayrollId(newId);
+    setPayrolls([...payrolls, newWeek]);
+    setSelectedPayrollId(newWeek.id);
     setShowNewWeekModal(false);
-    notify(
-      `Nómina "${newPayroll.period}" creada con el total de préstamos acumulados.`
-    );
+    notify(`Periodo "${newWeek.period}" creado.`);
   };
 
   const handleConfirmDeletePayroll = () => {
     if (!deletePayrollTarget) return;
     const remaining = payrolls.filter((p) => p.id !== deletePayrollTarget.id);
     setPayrolls(remaining);
-    if (selectedPayrollId === deletePayrollTarget.id) {
-      setSelectedPayrollId(remaining[remaining.length - 1]?.id || '');
-    }
-    notify(`Semana "${deletePayrollTarget.period}" eliminada.`);
+    setSelectedPayrollId(remaining[remaining.length - 1]?.id || '');
     setDeletePayrollTarget(null);
+    notify('Periodo semanal eliminado.');
   };
 
   const updateEntry = (employeeId, field, value) => {
     if (!currentPayroll || currentPayroll.status !== 'Borrador') return;
-
     setPayrolls(
       payrolls.map((p) => {
         if (p.id !== currentPayroll.id) return p;
@@ -4775,6 +4235,73 @@ function PayrollModule({
               ? { ...ent, [field]: Number(value) }
               : ent
           )
+        };
+      })
+    );
+  };
+
+  const handleAddProcess = (e) => {
+    e.preventDefault();
+    const cleanName = newProcName.trim();
+    const rateNum = Number(newProcRate);
+    if (!cleanName || rateNum <= 0) return;
+    const created = {
+      id: `PROC-${String((processes || []).length + 1).padStart(2, '0')}-${String(
+        Date.now()
+      ).slice(-2)}`,
+      name: cleanName,
+      rate: rateNum
+    };
+    setProcesses([...(processes || []), created]);
+    setNewProcName('');
+    setNewProcRate(15);
+    notify(
+      `Proceso "${cleanName}" (${formatMXN(rateNum)}/pza) agregado y disponible para todos los trabajadores.`
+    );
+  };
+
+  const handleUpdateProcessRate = (procId, newRate) => {
+    setProcesses(
+      (processes || []).map((pr) =>
+        pr.id === procId ? { ...pr, rate: Number(newRate) || 0 } : pr
+      )
+    );
+  };
+
+  const handleDeleteProcess = (procId) => {
+    setProcesses((processes || []).filter((pr) => pr.id !== procId));
+    notify('Proceso eliminado del catálogo.');
+  };
+
+  const updateEmployeeProcessCount = (employeeId, procId, qty) => {
+    if (!currentPayroll || currentPayroll.status !== 'Borrador') return;
+    const numericQty = Math.max(0, Number(qty) || 0);
+
+    setPayrolls(
+      payrolls.map((p) => {
+        if (p.id !== currentPayroll.id) return p;
+        return {
+          ...p,
+          entries: p.entries.map((ent) => {
+            if (ent.employeeId !== employeeId) return ent;
+            const nextCounts = {
+              ...(ent.processCounts || {}),
+              [procId]: numericQty
+            };
+            const totalPieces = Object.values(nextCounts).reduce(
+              (acc, v) => acc + (Number(v) || 0),
+              0
+            );
+            const emp = employees.find((e) => e.id === employeeId);
+            return {
+              ...ent,
+              processCounts: nextCounts,
+              unitsWorked:
+                emp?.payType === 'Destajo / Pieza'
+                  ? totalPieces
+                  : ent.unitsWorked
+            };
+          })
         };
       })
     );
@@ -4848,10 +4375,35 @@ function PayrollModule({
       .map((entry) => {
         const emp = employees.find((e) => e.id === entry.employeeId);
         if (!emp) return null;
+
+        const counts = entry.processCounts || {};
+        const processBreakdown = (processes || [])
+          .map((pr) => {
+            const qty = Number(counts[pr.id]) || 0;
+            return {
+              ...pr,
+              qty,
+              subtotal: qty * pr.rate
+            };
+          })
+          .filter((item) => item.qty > 0);
+
+        const pieceworkTotal = processBreakdown.reduce(
+          (sum, item) => sum + item.subtotal,
+          0
+        );
+        const totalPiecesCount = processBreakdown.reduce(
+          (sum, item) => sum + item.qty,
+          0
+        );
+
         const baseAmount =
           emp.payType === 'Destajo / Pieza'
-            ? emp.rate * entry.unitsWorked
-            : (emp.rate / 6) * entry.unitsWorked;
+            ? processBreakdown.length > 0
+              ? pieceworkTotal
+              : emp.rate * (entry.unitsWorked || 0)
+            : (emp.rate / 6) * (entry.unitsWorked || 0) + pieceworkTotal;
+
         const netPay =
           baseAmount + (entry.bonus || 0) - (entry.deductions || 0);
 
@@ -4873,6 +4425,9 @@ function PayrollModule({
         return {
           ...entry,
           emp,
+          processBreakdown,
+          pieceworkTotal,
+          totalPiecesCount,
           baseAmount,
           netPay,
           attPresent,
@@ -4880,7 +4435,7 @@ function PayrollModule({
         };
       })
       .filter(Boolean);
-  }, [currentPayroll, employees, attendance]);
+  }, [currentPayroll, employees, attendance, processes]);
 
   const totalWeeklyNet = computedRows.reduce((s, r) => s + r.netPay, 0);
 
@@ -5044,9 +4599,17 @@ function PayrollModule({
         <>
           <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-xs font-semibold text-gray-600">
-              Selecciona el periodo semanal a consultar o dispersar:
+              Selecciona el periodo semanal o administra las fracciones/procesos de destajo:
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setShowProcessCatalogModal(true)}
+                className="bg-[#714B67] hover:bg-[#5c3c53] text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm"
+              >
+                <Layers className="w-4 h-4" />
+                <span>Fracciones / Procesos ({(processes || []).length})</span>
+              </button>
+
               {payrolls.length > 0 && (
                 <select
                   value={currentPayroll?.id || ''}
@@ -5153,7 +4716,7 @@ function PayrollModule({
                       <th className="py-3 px-4">Empleado / Puesto</th>
                       <th className="py-3 px-4 text-center">Asist. / Faltas</th>
                       <th className="py-3 px-4 text-center">
-                        Días / Sombreros
+                        Días / Fracciones Destajo
                       </th>
                       <th className="py-3 px-4 text-right">Percepción Base</th>
                       <th className="py-3 px-4 text-right">Bono (+)</th>
@@ -5188,25 +4751,70 @@ function PayrollModule({
                             </span>
                           </td>
                           <td className="py-3 px-4 text-center">
-                            <input
-                              type="number"
-                              min="0"
-                              disabled={!editable}
-                              value={row.unitsWorked}
-                              onChange={(e) =>
-                                updateEntry(
-                                  row.employeeId,
-                                  'unitsWorked',
-                                  e.target.value
-                                )
-                              }
-                              className="w-16 border border-gray-300 rounded px-2 py-1 text-center text-xs font-bold disabled:bg-gray-100"
-                            />
-                            <span className="block text-[10px] text-gray-400 mt-0.5">
-                              {row.emp.payType === 'Destajo / Pieza'
-                                ? 'sombreros'
-                                : 'días'}
-                            </span>
+                            {row.emp.payType === 'Destajo / Pieza' ? (
+                              <div className="flex flex-col items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPieceworkModalEmpId(row.employeeId)
+                                  }
+                                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-purple-100 text-[#714B67] hover:bg-[#714B67] hover:text-white transition-colors flex items-center gap-1"
+                                >
+                                  <Layers className="w-3.5 h-3.5" />
+                                  <span>
+                                    {editable
+                                      ? 'Capturar Fracciones'
+                                      : 'Ver Fracciones'}
+                                  </span>
+                                </button>
+                                {row.processBreakdown.length > 0 ? (
+                                  <div className="text-[10px] text-gray-600 leading-tight max-w-[175px]">
+                                    {row.processBreakdown
+                                      .map((pb) => `${pb.qty} ${pb.name}`)
+                                      .join(' • ')}
+                                  </div>
+                                ) : (
+                                  <span className="text-[10px] text-gray-400">
+                                    {row.unitsWorked} pzas sin desglose
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="flex flex-col items-center gap-1">
+                                <div className="flex items-center gap-1">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    disabled={!editable}
+                                    value={row.unitsWorked}
+                                    onChange={(e) =>
+                                      updateEntry(
+                                        row.employeeId,
+                                        'unitsWorked',
+                                        e.target.value
+                                      )
+                                    }
+                                    className="w-14 border border-gray-300 rounded px-1.5 py-1 text-center text-xs font-bold disabled:bg-gray-100"
+                                  />
+                                  <span className="text-[10px] text-gray-400">
+                                    días
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPieceworkModalEmpId(row.employeeId)
+                                  }
+                                  className="text-[10px] font-bold text-[#714B67] hover:underline"
+                                >
+                                  {row.processBreakdown.length > 0
+                                    ? `+${row.totalPiecesCount} pzas extra (${formatMXN(
+                                        row.pieceworkTotal
+                                      )})`
+                                    : '+ Fracciones extra'}
+                                </button>
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-4 text-right font-medium text-gray-700">
                             {formatMXN(row.baseAmount)}
@@ -5527,7 +5135,10 @@ function PayrollModule({
                       </div>
                       <span className="text-[8px] font-bold border border-black px-1 py-0.5">
                         {receiptModal.emp.payType === 'Destajo / Pieza'
-                          ? `${receiptModal.unitsWorked} PZAS`
+                          ? `${
+                              receiptModal.totalPiecesCount ||
+                              receiptModal.unitsWorked
+                            } PZAS`
                           : `${receiptModal.unitsWorked} DÍAS`}
                       </span>
                     </div>
@@ -5586,6 +5197,247 @@ function PayrollModule({
                     className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-bold"
                   >
                     Cerrar
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+      {showProcessCatalogModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">
+                  Catálogo de Fracciones / Procesos de Taller
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Cada proceso dado de alta aquí aparecerá disponible para todos los trabajadores en nómina.
+                </p>
+              </div>
+              <button
+                onClick={() => setShowProcessCatalogModal(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleAddProcess}
+              className="grid grid-cols-12 gap-2 items-end bg-purple-50/70 p-3 rounded-xl border border-purple-200 text-xs"
+            >
+              <div className="col-span-6">
+                <label className="block font-bold text-gray-700 mb-1">
+                  Nombre del Proceso / Fracción *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. Hormado, Alineado, Ribeteado..."
+                  value={newProcName}
+                  onChange={(e) => setNewProcName(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-2.5 py-2 bg-white"
+                />
+              </div>
+              <div className="col-span-3">
+                <label className="block font-bold text-gray-700 mb-1">
+                  Costo x Pieza ($)
+                </label>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={newProcRate}
+                  onChange={(e) => setNewProcRate(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-2.5 py-2 bg-white font-bold text-right"
+                />
+              </div>
+              <div className="col-span-3">
+                <button
+                  type="submit"
+                  className="w-full py-2 bg-[#714B67] hover:bg-[#5c3c53] text-white rounded-lg font-bold flex items-center justify-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Agregar
+                </button>
+              </div>
+            </form>
+
+            <div className="border rounded-xl overflow-hidden">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-gray-50 border-b text-xs uppercase text-gray-500 font-bold">
+                    <th className="py-2.5 px-3">Proceso / Fracción</th>
+                    <th className="py-2.5 px-3 text-right">Tarifa x Pieza</th>
+                    <th className="py-2.5 px-3 text-center">Borrar</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {(processes || []).map((pr) => (
+                    <tr key={pr.id} className="hover:bg-gray-50">
+                      <td className="py-2.5 px-3 font-bold text-gray-900">
+                        {pr.name}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <span className="text-xs text-gray-400">$</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={pr.rate}
+                            onChange={(e) =>
+                              handleUpdateProcessRate(pr.id, e.target.value)
+                            }
+                            className="w-20 border border-gray-300 rounded px-2 py-1 text-right text-xs font-bold"
+                          />
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteProcess(pr.id)}
+                          className="p-1 text-gray-400 hover:text-red-600 rounded"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                onClick={() => setShowProcessCatalogModal(false)}
+                className="px-4 py-2 bg-gray-800 text-white rounded-lg text-xs font-bold"
+              >
+                Listo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pieceworkModalEmpId &&
+        currentPayroll &&
+        (() => {
+          const targetRow = computedRows.find(
+            (r) => r.employeeId === pieceworkModalEmpId
+          );
+          if (!targetRow) return null;
+          const editable = currentPayroll.status === 'Borrador';
+          const counts = targetRow.processCounts || {};
+
+          return (
+            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
+                <div className="flex items-start justify-between border-b pb-3">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase text-[#714B67]">
+                      Desglose de Fracciones • {currentPayroll.period}
+                    </span>
+                    <h3 className="text-lg font-extrabold text-gray-900">
+                      {targetRow.emp.name}
+                    </h3>
+                    <p className="text-xs text-gray-500">
+                      Captura la cantidad de piezas realizadas en cada proceso durante la semana:
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setPieceworkModalEmpId(null)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="border rounded-xl overflow-hidden">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-gray-50 border-b text-xs uppercase text-gray-500 font-bold">
+                        <th className="py-2.5 px-3">Proceso / Fracción</th>
+                        <th className="py-2.5 px-3 text-right">Tarifa</th>
+                        <th className="py-2.5 px-3 text-center">Piezas</th>
+                        <th className="py-2.5 px-3 text-right">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {(processes || []).map((pr) => {
+                        const qty = Number(counts[pr.id]) || 0;
+                        const sub = qty * pr.rate;
+                        return (
+                          <tr
+                            key={pr.id}
+                            className={qty > 0 ? 'bg-purple-50/40' : ''}
+                          >
+                            <td className="py-2.5 px-3 font-bold text-gray-900">
+                              {pr.name}
+                            </td>
+                            <td className="py-2.5 px-3 text-right text-xs text-gray-600">
+                              {formatMXN(pr.rate)}
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              <input
+                                type="number"
+                                min="0"
+                                disabled={!editable}
+                                value={qty}
+                                onChange={(e) =>
+                                  updateEmployeeProcessCount(
+                                    targetRow.employeeId,
+                                    pr.id,
+                                    e.target.value
+                                  )
+                                }
+                                className="w-20 border border-gray-300 rounded-md px-2 py-1 text-center text-xs font-extrabold disabled:bg-gray-100"
+                              />
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-bold text-gray-900">
+                              {formatMXN(sub)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-semibold text-emerald-900 block">
+                      Total Piezas: {targetRow.totalPiecesCount} uds
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPieceworkModalEmpId(null);
+                        setShowProcessCatalogModal(true);
+                      }}
+                      className="text-[11px] font-bold text-[#714B67] hover:underline mt-0.5"
+                    >
+                      + Agregar nuevo proceso al catálogo
+                    </button>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[11px] text-emerald-800 block">
+                      Total Destajo Semana:
+                    </span>
+                    <span className="text-lg font-extrabold text-[#2E8540]">
+                      {formatMXN(targetRow.pieceworkTotal)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    onClick={() => setPieceworkModalEmpId(null)}
+                    className="px-4 py-2 bg-[#714B67] hover:bg-[#5c3c53] text-white rounded-lg text-xs font-bold"
+                  >
+                    Guardar y Volver a Nómina
                   </button>
                 </div>
               </div>
@@ -6469,7 +6321,8 @@ function ReportsModule({
   expenses,
   employees,
   payrolls,
-  attendance
+  attendance,
+  processes
 }) {
   const finishedHats = inventory.filter(
     (it) => it.category === 'Sombrero Terminado'
@@ -6500,10 +6353,20 @@ function ReportsModule({
     const sumP = p.entries.reduce((s, ent) => {
       const emp = employees.find((e) => e.id === ent.employeeId);
       if (!emp) return s;
+      const pieceworkTotal =
+        ent.processCounts && Object.keys(ent.processCounts).length > 0
+          ? (processes || []).reduce(
+              (sumPr, pr) =>
+                sumPr + (Number(ent.processCounts[pr.id]) || 0) * pr.rate,
+              0
+            )
+          : emp.payType === 'Destajo / Pieza'
+          ? emp.rate * (ent.unitsWorked || 0)
+          : 0;
       const base =
         emp.payType === 'Destajo / Pieza'
-          ? emp.rate * ent.unitsWorked
-          : (emp.rate / 6) * ent.unitsWorked;
+          ? pieceworkTotal
+          : (emp.rate / 6) * (ent.unitsWorked || 0) + pieceworkTotal;
       return s + base + (ent.bonus || 0) - (ent.deductions || 0);
     }, 0);
     return acc + sumP;
