@@ -3447,6 +3447,9 @@ function PurchasesModule({
                   <option value="Combustible / Transporte">
                     Combustible / Transporte
                   </option>
+                  <option value="Ayudas / Apoyos Eventuales">
+                    Ayudas / Apoyos Eventuales (No empleados)
+                  </option>
                   <option value="Otros Gastos Operativos">
                     Otros Gastos Operativos
                   </option>
@@ -4091,6 +4094,7 @@ function PayrollModule({
   notify
 }) {
   const [payrollTab, setPayrollTab] = useState('semanal');
+  const [historySearch, setHistorySearch] = useState('');
   const [selectedPayrollId, setSelectedPayrollId] = useState(
     payrolls[payrolls.length - 1]?.id || ''
   );
@@ -4439,6 +4443,58 @@ function PayrollModule({
 
   const totalWeeklyNet = computedRows.reduce((s, r) => s + r.netPay, 0);
 
+  const paidPayrollsHistory = useMemo(() => {
+    return payrolls
+      .filter((p) => p.status === 'Pagada')
+      .map((p) => {
+        const rows = p.entries
+          .map((entry) => {
+            const emp = employees.find((e) => e.id === entry.employeeId);
+            if (!emp) return null;
+            const counts = entry.processCounts || {};
+            const processBreakdown = (processes || [])
+              .map((pr) => {
+                const qty = Number(counts[pr.id]) || 0;
+                return { ...pr, qty, subtotal: qty * pr.rate };
+              })
+              .filter((item) => item.qty > 0);
+            const pieceworkTotal = processBreakdown.reduce(
+              (sum, item) => sum + item.subtotal,
+              0
+            );
+            const totalPiecesCount = processBreakdown.reduce(
+              (sum, item) => sum + item.qty,
+              0
+            );
+            const baseAmount =
+              emp.payType === 'Destajo / Pieza'
+                ? processBreakdown.length > 0
+                  ? pieceworkTotal
+                  : emp.rate * (entry.unitsWorked || 0)
+                : (emp.rate / 6) * (entry.unitsWorked || 0) + pieceworkTotal;
+            const netPay =
+              baseAmount + (entry.bonus || 0) - (entry.deductions || 0);
+            return {
+              ...entry,
+              emp,
+              processBreakdown,
+              totalPiecesCount,
+              baseAmount,
+              netPay
+            };
+          })
+          .filter(Boolean);
+        const totalPaid = rows.reduce((sum, r) => sum + r.netPay, 0);
+        return { ...p, rows, totalPaid };
+      })
+      .reverse();
+  }, [payrolls, employees, processes]);
+
+  const totalHistoricalPaid = paidPayrollsHistory.reduce(
+    (sum, p) => sum + p.totalPaid,
+    0
+  );
+
   const approvePayroll = () => {
     if (!currentPayroll) return;
 
@@ -4580,6 +4636,17 @@ function PayrollModule({
             }`}
           >
             Nómina Semanal
+          </button>
+          <button
+            onClick={() => setPayrollTab('historial')}
+            className={`px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 ${
+              payrollTab === 'historial'
+                ? 'bg-[#017E84] text-white shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            <Clock className="w-4 h-4" />
+            <span>Historial Pagadas ({paidPayrollsHistory.length})</span>
           </button>
           <button
             onClick={() => setPayrollTab('aguinaldo')}
@@ -4758,33 +4825,24 @@ function PayrollModule({
                                   onClick={() =>
                                     setPieceworkModalEmpId(row.employeeId)
                                   }
-                                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-purple-100 text-[#714B67] hover:bg-[#714B67] hover:text-white transition-colors flex items-center gap-1"
+                                  className="px-2.5 py-1 bg-purple-100 hover:bg-purple-200 text-[#714B67] rounded-lg text-xs font-bold"
                                 >
-                                  <Layers className="w-3.5 h-3.5" />
-                                  <span>
-                                    {editable
-                                      ? 'Capturar Fracciones'
-                                      : 'Ver Fracciones'}
-                                  </span>
+                                  {editable
+                                    ? 'Capturar Fracciones'
+                                    : 'Ver Fracciones'}
                                 </button>
-                                {row.processBreakdown.length > 0 ? (
-                                  <div className="text-[10px] text-gray-600 leading-tight max-w-[175px]">
-                                    {row.processBreakdown
-                                      .map((pb) => `${pb.qty} ${pb.name}`)
-                                      .join(' • ')}
-                                  </div>
-                                ) : (
-                                  <span className="text-[10px] text-gray-400">
-                                    {row.unitsWorked} pzas sin desglose
-                                  </span>
-                                )}
+                                <span className="text-[11px] text-gray-500">
+                                  {row.totalPiecesCount || row.unitsWorked || 0}{' '}
+                                  pzas
+                                </span>
                               </div>
                             ) : (
                               <div className="flex flex-col items-center gap-1">
-                                <div className="flex items-center gap-1">
+                                <div className="inline-flex items-center gap-1">
                                   <input
                                     type="number"
                                     min="0"
+                                    max="7"
                                     disabled={!editable}
                                     value={row.unitsWorked}
                                     onChange={(e) =>
@@ -4796,7 +4854,7 @@ function PayrollModule({
                                     }
                                     className="w-14 border border-gray-300 rounded px-1.5 py-1 text-center text-xs font-bold disabled:bg-gray-100"
                                   />
-                                  <span className="text-[10px] text-gray-400">
+                                  <span className="text-[11px] text-gray-500">
                                     días
                                   </span>
                                 </div>
@@ -4805,26 +4863,25 @@ function PayrollModule({
                                   onClick={() =>
                                     setPieceworkModalEmpId(row.employeeId)
                                   }
-                                  className="text-[10px] font-bold text-[#714B67] hover:underline"
+                                  className="text-[11px] font-bold text-[#714B67] hover:underline"
                                 >
-                                  {row.processBreakdown.length > 0
-                                    ? `+${row.totalPiecesCount} pzas extra (${formatMXN(
-                                        row.pieceworkTotal
-                                      )})`
+                                  {row.totalPiecesCount > 0
+                                    ? `+${row.totalPiecesCount} pzas extra`
                                     : '+ Fracciones extra'}
                                 </button>
                               </div>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-right font-medium text-gray-700">
+                          <td className="py-3 px-4 text-right font-semibold text-gray-800">
                             {formatMXN(row.baseAmount)}
                           </td>
                           <td className="py-3 px-4 text-right">
                             <input
                               type="number"
                               min="0"
+                              step="0.01"
                               disabled={!editable}
-                              value={row.bonus}
+                              value={row.bonus || 0}
                               onChange={(e) =>
                                 updateEntry(
                                   row.employeeId,
@@ -4832,15 +4889,16 @@ function PayrollModule({
                                   e.target.value
                                 )
                               }
-                              className="w-20 border border-gray-300 rounded px-2 py-1 text-right text-xs disabled:bg-gray-100"
+                              className="w-20 border border-gray-300 rounded px-2 py-1 text-right text-xs font-semibold disabled:bg-gray-100"
                             />
                           </td>
                           <td className="py-3 px-4 text-right">
                             <input
                               type="number"
                               min="0"
+                              step="0.01"
                               disabled={!editable}
-                              value={row.deductions}
+                              value={row.deductions || 0}
                               onChange={(e) =>
                                 updateEntry(
                                   row.employeeId,
@@ -4848,19 +4906,20 @@ function PayrollModule({
                                   e.target.value
                                 )
                               }
-                              className="w-20 border border-gray-300 rounded px-2 py-1 text-right text-xs disabled:bg-gray-100"
+                              className="w-20 border border-gray-300 rounded px-2 py-1 text-right text-xs font-semibold text-red-600 disabled:bg-gray-100"
                             />
-                            {row.loanDeduction > 0 && (
-                              <span className="block text-[10px] font-semibold text-amber-700 mt-0.5">
+                            {(row.loanDeduction || 0) > 0 && (
+                              <span className="block text-[10px] text-amber-700 font-semibold mt-0.5">
                                 Préstamo: {formatMXN(row.loanDeduction)}
                               </span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-right font-extrabold text-gray-900">
+                          <td className="py-3 px-4 text-right font-extrabold text-[#2E8540]">
                             {formatMXN(row.netPay)}
                           </td>
                           <td className="py-3 px-4 text-center">
                             <button
+                              type="button"
                               onClick={() =>
                                 setReceiptModal({
                                   ...row,
@@ -4883,6 +4942,142 @@ function PayrollModule({
             </div>
           )}
         </>
+      )}
+
+      {payrollTab === 'historial' && (
+        <div className="space-y-4">
+          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Buscar trabajador o semana en el historial..."
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm"
+              />
+            </div>
+            <div className="text-right">
+              <span className="text-xs text-gray-500 block">
+                Total Histórico Pagado ({paidPayrollsHistory.length} semanas):
+              </span>
+              <span className="text-xl font-extrabold text-[#017E84]">
+                {formatMXN(totalHistoricalPaid)}
+              </span>
+            </div>
+          </div>
+
+          {paidPayrollsHistory.length === 0 ? (
+            <div className="bg-white rounded-xl border border-gray-200 p-10 text-center space-y-2">
+              <Clock className="w-10 h-10 text-gray-300 mx-auto" />
+              <p className="text-sm font-bold text-gray-800">
+                Aún no hay nóminas pagadas en el historial
+              </p>
+              <p className="text-xs text-gray-500">
+                Cuando apruebes y pagues una semana en la pestaña "Nómina Semanal", aparecerá aquí guardada para consulta y reimpresión de etiquetas.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {paidPayrollsHistory
+                .filter((p) => {
+                  const q = historySearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    p.period.toLowerCase().includes(q) ||
+                    p.rows.some((r) => r.emp.name.toLowerCase().includes(q))
+                  );
+                })
+                .map((p) => (
+                  <div
+                    key={p.id}
+                    className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden"
+                  >
+                    <div className="p-4 border-b border-gray-200 bg-gray-50/80 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-bold text-gray-900">
+                          {p.period}
+                        </span>
+                        <span className="ml-2 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                          ✓ Pagada
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-xs text-gray-500 mr-2">
+                          Total dispersado:
+                        </span>
+                        <span className="text-base font-extrabold text-[#2E8540]">
+                          {formatMXN(p.totalPaid)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-sm">
+                        <thead>
+                          <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
+                            <th className="py-2.5 px-4">Trabajador</th>
+                            <th className="py-2.5 px-4 text-right">Percepción</th>
+                            <th className="py-2.5 px-4 text-right">Bono (+)</th>
+                            <th className="py-2.5 px-4 text-right">Deducción (-)</th>
+                            <th className="py-2.5 px-4 text-right">Neto Pagado</th>
+                            <th className="py-2.5 px-4 text-center">Etiqueta</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {p.rows
+                            .filter((r) => {
+                              const q = historySearch.trim().toLowerCase();
+                              if (!q) return true;
+                              return (
+                                p.period.toLowerCase().includes(q) ||
+                                r.emp.name.toLowerCase().includes(q)
+                              );
+                            })
+                            .map((row) => (
+                              <tr key={row.employeeId} className="hover:bg-gray-50">
+                                <td className="py-2.5 px-4 font-bold text-gray-900">
+                                  {row.emp.name}
+                                  <span className="block text-[11px] font-normal text-gray-500">
+                                    {row.emp.role}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-4 text-right text-gray-700">
+                                  {formatMXN(row.baseAmount)}
+                                </td>
+                                <td className="py-2.5 px-4 text-right text-gray-700">
+                                  {formatMXN(row.bonus || 0)}
+                                </td>
+                                <td className="py-2.5 px-4 text-right text-red-600">
+                                  {formatMXN(row.deductions || 0)}
+                                </td>
+                                <td className="py-2.5 px-4 text-right font-extrabold text-[#2E8540]">
+                                  {formatMXN(row.netPay)}
+                                </td>
+                                <td className="py-2.5 px-4 text-center">
+                                  <button
+                                    onClick={() =>
+                                      setReceiptModal({
+                                        ...row,
+                                        period: p.period,
+                                        endDate: p.endDate
+                                      })
+                                    }
+                                    title="Reimprimir Etiqueta Térmica"
+                                    className="p-1.5 text-gray-500 hover:text-[#714B67] rounded hover:bg-gray-100"
+                                  >
+                                    <Printer className="w-4 h-4" />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
       )}
 
       {payrollTab === 'aguinaldo' && (
