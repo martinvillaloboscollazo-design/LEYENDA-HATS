@@ -522,6 +522,11 @@ export default function App() {
     return saved ? JSON.parse(saved) : [];
   });
 
+  const [customerPayments, setCustomerPayments] = useState(() => {
+    const saved = localStorage.getItem('sombreros_erp_customer_payments_v1');
+    return saved ? JSON.parse(saved) : [];
+  });
+
   const [toast, setToast] = useState(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
 
@@ -593,6 +598,7 @@ export default function App() {
           if (remoteData.customers) setCustomers(remoteData.customers);
           if (remoteData.suppliers) setSuppliers(remoteData.suppliers);
           if (remoteData.expenses) setExpenses(remoteData.expenses);
+          if (remoteData.customerPayments) setCustomerPayments(remoteData.customerPayments);
           hasLoadedInitialCloudRef.current = true;
           setCloudStatus('synced');
           setTimeout(() => {
@@ -613,6 +619,7 @@ export default function App() {
             customers,
             suppliers,
             expenses,
+            customerPayments,
             updatedAt: new Date().toISOString()
           })
             .then(() => setCloudStatus('synced'))
@@ -644,6 +651,7 @@ export default function App() {
     localStorage.setItem('sombreros_erp_customers_v1', JSON.stringify(customers));
     localStorage.setItem('sombreros_erp_suppliers_v1', JSON.stringify(suppliers));
     localStorage.setItem('sombreros_erp_expenses_v1', JSON.stringify(expenses));
+    localStorage.setItem('sombreros_erp_customer_payments_v1', JSON.stringify(customerPayments));
 
     if (!db || !cloudUser || !hasLoadedInitialCloudRef.current) return;
     if (isRemoteUpdateRef.current) return;
@@ -673,6 +681,7 @@ export default function App() {
         customers,
         suppliers,
         expenses,
+        customerPayments,
         updatedAt: new Date().toISOString()
       })
         .then(() => {
@@ -699,6 +708,7 @@ export default function App() {
     customers,
     suppliers,
     expenses,
+    customerPayments,
     cloudUser
   ]);
 
@@ -715,6 +725,7 @@ export default function App() {
     setCustomers(INITIAL_CUSTOMERS);
     setSuppliers(INITIAL_SUPPLIERS);
     setExpenses([]);
+    setCustomerPayments([]);
     setShowResetConfirm(false);
     notify('Datos de demostración restablecidos en la nube y localmente.');
   };
@@ -734,7 +745,8 @@ export default function App() {
       loans,
       customers,
       suppliers,
-      expenses
+      expenses,
+      customerPayments
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], {
       type: 'application/json'
@@ -768,6 +780,7 @@ export default function App() {
           if (parsed.customers) setCustomers(parsed.customers);
           if (parsed.suppliers) setSuppliers(parsed.suppliers);
           if (parsed.expenses) setExpenses(parsed.expenses);
+          if (parsed.customerPayments) setCustomerPayments(parsed.customerPayments);
           notify('Respaldo restaurado con éxito y sincronizado en vivo.');
         } else {
           notify('El archivo seleccionado no tiene un formato válido.', 'error');
@@ -1236,6 +1249,8 @@ export default function App() {
             setInventory={setInventory}
             customers={customers}
             setCustomers={setCustomers}
+            customerPayments={customerPayments}
+            setCustomerPayments={setCustomerPayments}
             notify={notify}
           />
         )}
@@ -1761,12 +1776,25 @@ function SalesModule({
   setInventory,
   customers,
   setCustomers,
+  customerPayments,
+  setCustomerPayments,
   notify
 }) {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showNewModal, setShowNewModal] = useState(false);
   const [viewSection, setViewSection] = useState('pedidos');
   const [deleteSaleTarget, setDeleteSaleTarget] = useState(null);
+
+  const [selectedStatementCustomer, setSelectedStatementCustomer] = useState('');
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paymentForm, setPaymentForm] = useState({
+    customer: '',
+    orderId: '',
+    date: new Date().toISOString().slice(0, 10),
+    amount: '',
+    method: 'Transferencia',
+    reference: ''
+  });
 
   const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
@@ -2032,6 +2060,85 @@ function SalesModule({
     setDeleteSaleTarget(null);
   };
 
+  const openNewPaymentModal = (customerName = '', orderId = '') => {
+    setPaymentForm({
+      customer: customerName || selectedStatementCustomer || (customers[0]?.name || ''),
+      orderId: orderId || '',
+      date: new Date().toISOString().slice(0, 10),
+      amount: '',
+      method: 'Transferencia',
+      reference: ''
+    });
+    setShowPaymentModal(true);
+  };
+
+  const handleSaveCustomerPayment = (e) => {
+    e.preventDefault();
+    const cleanCustomer = paymentForm.customer.trim();
+    const amt = Number(paymentForm.amount);
+    if (!cleanCustomer || !amt || amt <= 0) {
+      notify('Selecciona un cliente e ingresa un monto válido mayor a 0.', 'error');
+      return;
+    }
+    const created = {
+      id: `PAG-${Date.now().toString().slice(-6)}`,
+      customer: cleanCustomer,
+      orderId: paymentForm.orderId || '',
+      date: paymentForm.date || new Date().toISOString().slice(0, 10),
+      amount: amt,
+      method: paymentForm.method || 'Transferencia',
+      reference: paymentForm.reference.trim()
+    };
+    setCustomerPayments([created, ...(customerPayments || [])]);
+    setShowPaymentModal(false);
+    setSelectedStatementCustomer(cleanCustomer);
+    notify(`Depósito de ${formatMXN(amt)} registrado para ${cleanCustomer}.`);
+  };
+
+  const handleDeleteCustomerPayment = (payId) => {
+    setCustomerPayments((customerPayments || []).filter((p) => p.id !== payId));
+    notify('Depósito / abono eliminado.');
+  };
+
+  const allStatementCustomers = useMemo(() => {
+    const names = new Set();
+    (customers || []).forEach((c) => c.name && names.add(c.name));
+    sales.forEach((s) => s.customer && names.add(s.customer));
+    (customerPayments || []).forEach((p) => p.customer && names.add(p.customer));
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [customers, sales, customerPayments]);
+
+  const activeStatementCustomer =
+    selectedStatementCustomer || allStatementCustomers[0] || '';
+
+  const statementData = useMemo(() => {
+    if (!activeStatementCustomer) {
+      return { orders: [], payments: [], totalOrdered: 0, totalPaid: 0, balance: 0 };
+    }
+    const custOrders = sales.filter(
+      (s) =>
+        s.customer.toLowerCase() === activeStatementCustomer.toLowerCase() &&
+        s.status !== 'Cotización' &&
+        s.status !== 'Cancelado'
+    );
+    const custPayments = (customerPayments || []).filter(
+      (p) => p.customer.toLowerCase() === activeStatementCustomer.toLowerCase()
+    );
+    const totalOrdered = custOrders.reduce((acc, o) => {
+      const sub = o.items.reduce((s, it) => s + it.qty * it.unitPrice, 0);
+      return acc + sub * (1 + IVA_RATE);
+    }, 0);
+    const totalPaid = custPayments.reduce((acc, p) => acc + Number(p.amount || 0), 0);
+    const balance = totalOrdered - totalPaid; // > 0 me deben (verde), < 0 les debo / saldo a favor (rojo)
+    return {
+      orders: custOrders,
+      payments: custPayments,
+      totalOrdered,
+      totalPaid,
+      balance
+    };
+  }, [activeStatementCustomer, sales, customerPayments]);
+
   const draftSubtotal = newItems.reduce(
     (s, it) => s + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0),
     0
@@ -2070,6 +2177,16 @@ function SalesModule({
               }`}
             >
               Clientes Guardados ({(customers || []).length})
+            </button>
+            <button
+              onClick={() => setViewSection('cuentas')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
+                viewSection === 'cuentas'
+                  ? 'bg-[#2E8540] text-white'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Estados de Cuenta
             </button>
           </div>
 
@@ -2176,6 +2293,246 @@ function SalesModule({
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {viewSection === 'cuentas' && (
+        <div className="space-y-4">
+          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
+              <label className="text-xs font-bold uppercase text-gray-500 whitespace-nowrap">
+                Seleccionar Cliente:
+              </label>
+              <select
+                value={activeStatementCustomer}
+                onChange={(e) => setSelectedStatementCustomer(e.target.value)}
+                className="border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold text-gray-900 bg-gray-50 max-w-md w-full"
+              >
+                {allStatementCustomers.length === 0 ? (
+                  <option value="">Sin clientes aún</option>
+                ) : (
+                  allStatementCustomers.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => openNewPaymentModal(activeStatementCustomer)}
+              disabled={!activeStatementCustomer}
+              className="bg-[#2E8540] hover:bg-[#236932] disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Registrar Depósito / Pago</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+              <span className="text-xs font-bold uppercase text-gray-400">
+                Suma Total de Notas / Pedidos
+              </span>
+              <p className="text-2xl font-extrabold text-gray-900 mt-1">
+                {formatMXN(statementData.totalOrdered)}
+              </p>
+              <span className="text-[11px] text-gray-500">
+                {statementData.orders.length} nota(s) confirmadas/entregadas
+              </span>
+            </div>
+
+            <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+              <span className="text-xs font-bold uppercase text-gray-400">
+                Suma Total Depositado / Pagado
+              </span>
+              <p className="text-2xl font-extrabold text-[#017E84] mt-1">
+                {formatMXN(statementData.totalPaid)}
+              </p>
+              <span className="text-[11px] text-gray-500">
+                {statementData.payments.length} depósito(s) registrados
+              </span>
+            </div>
+
+            <div
+              className={`p-4 rounded-xl border shadow-sm ${
+                statementData.balance > 0.009
+                  ? 'bg-emerald-50 border-emerald-300'
+                  : statementData.balance < -0.009
+                  ? 'bg-red-50 border-red-300'
+                  : 'bg-gray-50 border-gray-200'
+              }`}
+            >
+              <span className="text-xs font-bold uppercase text-gray-500">
+                {statementData.balance > 0.009
+                  ? 'Saldo Pendiente (Me Deben)'
+                  : statementData.balance < -0.009
+                  ? 'Saldo a Favor del Cliente (Les Debo)'
+                  : 'Cuenta al Corriente'}
+              </span>
+              <p
+                className={`text-2xl font-extrabold mt-1 ${
+                  statementData.balance > 0.009
+                    ? 'text-emerald-700'
+                    : statementData.balance < -0.009
+                    ? 'text-red-600'
+                    : 'text-gray-700'
+                }`}
+              >
+                {formatMXN(Math.abs(statementData.balance))}
+              </p>
+              <span
+                className={`text-[11px] font-semibold ${
+                  statementData.balance > 0.009
+                    ? 'text-emerald-700'
+                    : statementData.balance < -0.009
+                    ? 'text-red-600'
+                    : 'text-gray-500'
+                }`}
+              >
+                {statementData.balance > 0.009
+                  ? 'Por cobrar al cliente'
+                  : statementData.balance < -0.009
+                  ? 'A favor del cliente'
+                  : 'Sin adeudos pendientes'}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+              <div className="p-3.5 border-b bg-gray-50 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-gray-900">
+                  Notas / Pedidos Entregados ({statementData.orders.length})
+                </h3>
+                <span className="text-xs font-bold text-gray-600">
+                  Total: {formatMXN(statementData.totalOrdered)}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="bg-gray-50 border-b text-xs uppercase text-gray-500 font-bold">
+                      <th className="py-2.5 px-3">Folio Nota</th>
+                      <th className="py-2.5 px-3">Fecha</th>
+                      <th className="py-2.5 px-3">Estado</th>
+                      <th className="py-2.5 px-3 text-right">Importe c/IVA</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {statementData.orders.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan="4"
+                          className="py-6 text-center text-gray-400 text-xs"
+                        >
+                          Este cliente aún no tiene notas confirmadas o entregadas.
+                        </td>
+                      </tr>
+                    ) : (
+                      statementData.orders.map((order) => {
+                        const sub = order.items.reduce(
+                          (s, it) => s + it.qty * it.unitPrice,
+                          0
+                        );
+                        const tot = sub * (1 + IVA_RATE);
+                        return (
+                          <tr key={order.id} className="hover:bg-gray-50">
+                            <td className="py-2.5 px-3 font-bold text-[#714B67]">
+                              {order.id}
+                            </td>
+                            <td className="py-2.5 px-3 text-xs text-gray-500">
+                              {order.date}
+                            </td>
+                            <td className="py-2.5 px-3 text-xs">
+                              <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 font-semibold">
+                                {order.status}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-bold text-gray-900">
+                              {formatMXN(tot)}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+              <div className="p-3.5 border-b bg-gray-50 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-gray-900">
+                  Depósitos y Pagos Recibidos ({statementData.payments.length})
+                </h3>
+                <span className="text-xs font-bold text-[#017E84]">
+                  Total: {formatMXN(statementData.totalPaid)}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="bg-gray-50 border-b text-xs uppercase text-gray-500 font-bold">
+                      <th className="py-2.5 px-3">Fecha</th>
+                      <th className="py-2.5 px-3">Nota / Ref.</th>
+                      <th className="py-2.5 px-3">Método</th>
+                      <th className="py-2.5 px-3 text-right">Monto</th>
+                      <th className="py-2.5 px-3 text-center">Borrar</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {statementData.payments.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan="5"
+                          className="py-6 text-center text-gray-400 text-xs"
+                        >
+                          Aún no hay depósitos registrados para este cliente.
+                        </td>
+                      </tr>
+                    ) : (
+                      statementData.payments.map((pay) => (
+                        <tr key={pay.id} className="hover:bg-gray-50">
+                          <td className="py-2.5 px-3 text-xs text-gray-500">
+                            {pay.date}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs">
+                            <span className="font-semibold text-gray-800 block">
+                              {pay.orderId || 'Abono general'}
+                            </span>
+                            {pay.reference && (
+                              <span className="text-[11px] text-gray-400">
+                                {pay.reference}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs text-gray-600">
+                            {pay.method}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-bold text-[#017E84]">
+                            {formatMXN(pay.amount)}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCustomerPayment(pay.id)}
+                              title="Eliminar depósito"
+                              className="p-1 text-gray-400 hover:text-red-600 rounded"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -2701,1196 +3058,159 @@ function SalesModule({
           </div>
         </div>
       )}
-    </div>
-  );
-}
 
-// ============================================================================
-// MÓDULO 3: COMPRAS DE INSUMOS, PROVEEDORES GUARDADOS Y GASTOS / SERVICIOS
-// ============================================================================
-function PurchasesModule({
-  purchases,
-  setPurchases,
-  inventory,
-  setInventory,
-  suppliers,
-  setSuppliers,
-  expenses,
-  setExpenses,
-  notify
-}) {
-  const [activeSubTab, setActiveSubTab] = useState('ordenes');
-  const [showNewPOModal, setShowNewPOModal] = useState(false);
-  const [showNewExpenseModal, setShowNewExpenseModal] = useState(false);
-  const [deletePOTarget, setDeletePOTarget] = useState(null);
-  const [deleteExpenseTarget, setDeleteExpenseTarget] = useState(null);
-
-  const [supplierName, setSupplierName] = useState('');
-  const [supplierContact, setSupplierContact] = useState('');
-  const [poItems, setPoItems] = useState([]);
-
-  const [expCategory, setExpCategory] = useState('Servicios (Luz, Agua, Internet, Gas)');
-  const [expSupplier, setExpSupplier] = useState('');
-  const [expConcept, setExpConcept] = useState('');
-  const [expAmount, setExpAmount] = useState(0);
-  const [expDate, setExpDate] = useState(() => new Date().toISOString().slice(0, 10));
-
-  const openNewPO = () => {
-    const first = inventory[0];
-    setSupplierName('');
-    setSupplierContact('');
-    setPoItems([
-      {
-        productId: first ? first.id : 'NEW_ITEM',
-        customName: first ? first.name : '',
-        category: 'Materia Prima / Insumo',
-        qty: 10,
-        unitCost: first ? first.cost : 150
-      }
-    ]);
-    setShowNewPOModal(true);
-  };
-
-  const handleSelectSavedSupplier = (nameVal) => {
-    setSupplierName(nameVal);
-    const found = (suppliers || []).find(
-      (s) => s.name.toLowerCase() === nameVal.trim().toLowerCase()
-    );
-    if (found && found.contact) {
-      setSupplierContact(found.contact);
-    }
-  };
-
-  const addPOLine = () => {
-    const first = inventory[0];
-    setPoItems([
-      ...poItems,
-      {
-        productId: first ? first.id : 'NEW_ITEM',
-        customName: first ? first.name : '',
-        category: 'Materia Prima / Insumo',
-        qty: 1,
-        unitCost: first ? first.cost : 150
-      }
-    ]);
-  };
-
-  const updatePOLine = (idx, field, value) => {
-    const copy = [...poItems];
-    if (field === 'productId') {
-      if (value === 'NEW_ITEM') {
-        copy[idx] = {
-          ...copy[idx],
-          productId: 'NEW_ITEM',
-          customName: '',
-          unitCost: 150
-        };
-      } else {
-        const prod = inventory.find((p) => p.id === value);
-        copy[idx] = {
-          ...copy[idx],
-          productId: value,
-          customName: prod ? prod.name : '',
-          unitCost: prod ? prod.cost : 0
-        };
-      }
-    } else if (field === 'customName' || field === 'category') {
-      copy[idx] = { ...copy[idx], [field]: value };
-    } else {
-      copy[idx] = { ...copy[idx], [field]: Number(value) };
-    }
-    setPoItems(copy);
-  };
-
-  const removePOLine = (idx) => {
-    if (poItems.length <= 1) return;
-    setPoItems(poItems.filter((_, i) => i !== idx));
-  };
-
-  const handleCreatePO = (e) => {
-    e.preventDefault();
-    const cleanSupplier = supplierName.trim();
-    if (!cleanSupplier) return;
-
-    const validItems = poItems
-      .filter(
-        (it) =>
-          (it.productId !== 'NEW_ITEM' || (it.customName || '').trim()) &&
-          it.qty > 0
-      )
-      .map((it) => {
-        const prod = inventory.find((p) => p.id === it.productId);
-        return {
-          productId: it.productId,
-          productName: prod ? prod.name : it.customName.trim(),
-          category: it.category || 'Materia Prima / Insumo',
-          qty: Number(it.qty),
-          unitCost: Number(it.unitCost)
-        };
-      });
-
-    if (validItems.length === 0) {
-      notify('Agrega al menos un material o producto válido.', 'error');
-      return;
-    }
-
-    if (setSuppliers) {
-      const existsIdx = (suppliers || []).findIndex(
-        (s) => s.name.toLowerCase() === cleanSupplier.toLowerCase()
-      );
-      if (existsIdx >= 0) {
-        if (supplierContact.trim()) {
-          const nextSup = [...suppliers];
-          nextSup[existsIdx] = {
-            ...nextSup[existsIdx],
-            contact: supplierContact.trim()
-          };
-          setSuppliers(nextSup);
-        }
-      } else {
-        setSuppliers([
-          {
-            id: `PROV-${String((suppliers || []).length + 1).padStart(2, '0')}`,
-            name: cleanSupplier,
-            contact: supplierContact.trim()
-          },
-          ...(suppliers || [])
-        ]);
-      }
-    }
-
-    const poId = `PO-2026-${String(purchases.length + 1).padStart(3, '0')}`;
-    const created = {
-      id: poId,
-      supplier: cleanSupplier,
-      contact: supplierContact.trim(),
-      date: new Date().toISOString().slice(0, 10),
-      status: 'Orden Enviada',
-      items: validItems
-    };
-    setPurchases([created, ...purchases]);
-    setShowNewPOModal(false);
-    notify(`Orden ${poId} registrada y proveedor "${cleanSupplier}" guardado.`);
-  };
-
-  const handleReceivePO = (po) => {
-    let nextInventory = [...inventory];
-
-    po.items.forEach((line) => {
-      const existingIdx = nextInventory.findIndex(
-        (it) =>
-          it.id === line.productId ||
-          (line.productName &&
-            it.name.toLowerCase() === line.productName.toLowerCase())
-      );
-
-      if (existingIdx >= 0) {
-        nextInventory[existingIdx] = {
-          ...nextInventory[existingIdx],
-          stock: nextInventory[existingIdx].stock + line.qty,
-          cost: line.unitCost > 0 ? line.unitCost : nextInventory[existingIdx].cost
-        };
-      } else {
-        nextInventory = [
-          {
-            id: `PRD-${Date.now().toString().slice(-5)}-${Math.floor(
-              Math.random() * 90 + 10
-            )}`,
-            sku: `INS-${String(nextInventory.length + 1).padStart(3, '0')}`,
-            name: line.productName || 'Insumo Nuevo',
-            category: line.category || 'Materia Prima / Insumo',
-            size: 'Estándar',
-            color: 'Varios',
-            cost: line.unitCost,
-            price: 0,
-            stock: line.qty,
-            minStock: 10
-          },
-          ...nextInventory
-        ];
-      }
-    });
-
-    setInventory(nextInventory);
-    setPurchases(
-      purchases.map((p) => (p.id === po.id ? { ...p, status: 'Recibido' } : p))
-    );
-    notify(`Mercancía de ${po.id} ingresada al inventario.`);
-  };
-
-  const handleCreateExpense = (e) => {
-    e.preventDefault();
-    const amountNum = Number(expAmount);
-    if (!expConcept.trim() || amountNum <= 0) return;
-
-    const created = {
-      id: `GAS-${String((expenses || []).length + 1).padStart(3, '0')}`,
-      date: expDate,
-      category: expCategory,
-      supplier: expSupplier.trim() || 'Gasto General',
-      concept: expConcept.trim(),
-      amount: amountNum
-    };
-
-    setExpenses([created, ...(expenses || [])]);
-    setShowNewExpenseModal(false);
-    setExpConcept('');
-    setExpSupplier('');
-    setExpAmount(0);
-    setActiveSubTab('gastos');
-    notify(`Gasto operativo de ${formatMXN(amountNum)} registrado (sin afectar inventario).`);
-  };
-
-  const handleConfirmDeletePO = () => {
-    if (!deletePOTarget) return;
-    setPurchases(purchases.filter((p) => p.id !== deletePOTarget.id));
-    notify(`Orden de compra ${deletePOTarget.id} eliminada.`);
-    setDeletePOTarget(null);
-  };
-
-  const handleConfirmDeleteExpense = () => {
-    if (!deleteExpenseTarget) return;
-    setExpenses((expenses || []).filter((ex) => ex.id !== deleteExpenseTarget.id));
-    notify(`Gasto ${deleteExpenseTarget.id} eliminado.`);
-    setDeleteExpenseTarget(null);
-  };
-
-  const draftPOSubtotal = poItems.reduce(
-    (s, it) => s + (Number(it.qty) || 0) * (Number(it.unitCost) || 0),
-    0
-  );
-
-  const totalExpensesSum = (expenses || []).reduce(
-    (s, ex) => s + Number(ex.amount || 0),
-    0
-  );
-
-  return (
-    <div className="space-y-5">
-      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">
-            Compras de Insumos, Gastos y Servicios — Leyenda Hats
-          </h1>
-          <p className="text-xs text-gray-500">
-            Registra compras para almacén o pagos de servicios/consumibles sin afectar el inventario.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex bg-gray-100 p-1 rounded-lg border border-gray-200">
-            <button
-              onClick={() => setActiveSubTab('ordenes')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
-                activeSubTab === 'ordenes'
-                  ? 'bg-[#714B67] text-white'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Órdenes Almacén ({purchases.length})
-            </button>
-            <button
-              onClick={() => setActiveSubTab('gastos')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
-                activeSubTab === 'gastos'
-                  ? 'bg-[#D97706] text-white'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Gastos y Servicios ({(expenses || []).length})
-            </button>
-            <button
-              onClick={() => setActiveSubTab('proveedores')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
-                activeSubTab === 'proveedores'
-                  ? 'bg-[#017E84] text-white'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Proveedores ({(suppliers || []).length})
-            </button>
-          </div>
-
-          <button
-            onClick={() => setShowNewExpenseModal(true)}
-            className="bg-[#D97706] hover:bg-[#b45309] text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Registrar Gasto / Servicio</span>
-          </button>
-
-          <button
-            onClick={openNewPO}
-            className="bg-[#714B67] hover:bg-[#5c3c53] text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nueva Orden de Compra</span>
-          </button>
-        </div>
-      </div>
-
-      {activeSubTab === 'ordenes' && (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
-                  <th className="py-3 px-4">Folio</th>
-                  <th className="py-3 px-4">Proveedor</th>
-                  <th className="py-3 px-4">Materiales / Productos</th>
-                  <th className="py-3 px-4">Fecha</th>
-                  <th className="py-3 px-4 text-right">Total</th>
-                  <th className="py-3 px-4 text-center">Estado / Acción</th>
-                  <th className="py-3 px-4 text-center">Eliminar</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {purchases.map((po) => {
-                  const total = po.items.reduce(
-                    (s, it) => s + it.qty * it.unitCost,
-                    0
-                  );
-                  return (
-                    <tr key={po.id} className="hover:bg-gray-50">
-                      <td className="py-3 px-4 font-bold text-[#714B67]">
-                        {po.id}
-                      </td>
-                      <td className="py-3 px-4 font-semibold text-gray-900">
-                        {po.supplier}
-                      </td>
-                      <td className="py-3 px-4 text-xs text-gray-600">
-                        {po.items.map((it, idx) => {
-                          const prod = inventory.find((p) => p.id === it.productId);
-                          const label = prod?.name || it.productName || 'Insumo';
-                          return (
-                            <div key={idx}>
-                              • {it.qty} × {label} ({formatMXN(it.unitCost)})
-                            </div>
-                          );
-                        })}
-                      </td>
-                      <td className="py-3 px-4 text-xs text-gray-500">
-                        {po.date}
-                      </td>
-                      <td className="py-3 px-4 text-right font-bold text-gray-900">
-                        {formatMXN(total)}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        {po.status === 'Orden Enviada' ? (
-                          <button
-                            onClick={() => handleReceivePO(po)}
-                            className="bg-[#017E84] hover:bg-[#016368] text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs"
-                          >
-                            Recibir en Almacén
-                          </button>
-                        ) : (
-                          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
-                            ✓ Recibido
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <button
-                          onClick={() => setDeletePOTarget(po)}
-                          title="Eliminar orden de compra"
-                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {activeSubTab === 'gastos' && (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-gray-200 bg-amber-50/60 flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-gray-900">
-                Gastos Operativos, Servicios y Consumibles (Sin Inventario)
-              </h3>
-              <p className="text-xs text-gray-500">
-                Luz, internet, gas, fletes, papelería y consumibles de taller.
-              </p>
-            </div>
-            <div className="text-right">
-              <span className="text-[11px] text-gray-500 block">
-                Total Gastos Registrados:
-              </span>
-              <span className="text-base font-extrabold text-[#D97706]">
-                {formatMXN(totalExpensesSum)}
-              </span>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
-                  <th className="py-3 px-4">Folio</th>
-                  <th className="py-3 px-4">Fecha</th>
-                  <th className="py-3 px-4">Categoría</th>
-                  <th className="py-3 px-4">Concepto / Detalle</th>
-                  <th className="py-3 px-4">Proveedor / Empresa</th>
-                  <th className="py-3 px-4 text-right">Monto</th>
-                  <th className="py-3 px-4 text-center">Eliminar</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {(expenses || []).length === 0 ? (
-                  <tr>
-                    <td colSpan="7" className="py-8 text-center text-gray-400 text-sm">
-                      Aún no hay gastos o servicios registrados. Usa "+ Registrar Gasto / Servicio".
-                    </td>
-                  </tr>
-                ) : (
-                  (expenses || []).map((ex) => (
-                    <tr key={ex.id} className="hover:bg-gray-50">
-                      <td className="py-3 px-4 font-bold text-[#D97706]">
-                        {ex.id}
-                      </td>
-                      <td className="py-3 px-4 text-xs text-gray-500">
-                        {ex.date}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                          {ex.category}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 font-bold text-gray-900">
-                        {ex.concept}
-                      </td>
-                      <td className="py-3 px-4 text-xs text-gray-600">
-                        {ex.supplier}
-                      </td>
-                      <td className="py-3 px-4 text-right font-extrabold text-gray-900">
-                        {formatMXN(ex.amount)}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <button
-                          onClick={() => setDeleteExpenseTarget(ex)}
-                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {activeSubTab === 'proveedores' && (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
-                  <th className="py-3 px-4">Proveedor</th>
-                  <th className="py-3 px-4">Teléfono / Contacto</th>
-                  <th className="py-3 px-4 text-right">Acción Rápida</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {(suppliers || []).map((sup) => (
-                  <tr key={sup.id} className="hover:bg-gray-50">
-                    <td className="py-3 px-4 font-bold text-gray-900">
-                      {sup.name}
-                    </td>
-                    <td className="py-3 px-4 text-gray-600">
-                      {sup.contact || 'Sin teléfono'}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        onClick={() => {
-                          openNewPO();
-                          setSupplierName(sup.name);
-                          setSupplierContact(sup.contact || '');
-                        }}
-                        className="text-xs font-bold bg-[#714B67]/10 text-[#714B67] hover:bg-[#714B67] hover:text-white px-3 py-1.5 rounded-lg transition-colors"
-                      >
-                        + Comprar a este proveedor
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {showNewPOModal && (
+      {showPaymentModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-2xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b pb-3 mb-4">
               <h3 className="text-lg font-bold text-gray-900">
-                Nueva Orden de Compra (Insumos / Inventario)
+                Registrar Depósito / Pago de Cliente
               </h3>
               <button
-                onClick={() => setShowNewPOModal(false)}
+                onClick={() => setShowPaymentModal(false)}
                 className="text-gray-400 hover:text-gray-600"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreatePO} className="space-y-4 text-sm">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Proveedor (Escribe nuevo o elige guardado) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    list="saved-suppliers-list"
-                    placeholder="Ej. Fieltros del Bajío"
-                    value={supplierName}
-                    onChange={(e) => handleSelectSavedSupplier(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                  <datalist id="saved-suppliers-list">
-                    {(suppliers || []).map((s) => (
-                      <option key={s.id} value={s.name} />
-                    ))}
-                  </datalist>
-                </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Teléfono / Contacto
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Ej. 477-711-2233"
-                    value={supplierContact}
-                    onChange={(e) => setSupplierContact(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                </div>
+            <form onSubmit={handleSaveCustomerPayment} className="space-y-4 text-sm">
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Cliente *
+                </label>
+                <select
+                  required
+                  value={paymentForm.customer}
+                  onChange={(e) =>
+                    setPaymentForm({
+                      ...paymentForm,
+                      customer: e.target.value,
+                      orderId: ''
+                    })
+                  }
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                >
+                  {allStatementCustomers.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="font-semibold text-gray-700">
-                    Materiales o Sombreros Comprados
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Nota / Pedido al que aplica (Opcional)
+                </label>
+                <select
+                  value={paymentForm.orderId}
+                  onChange={(e) =>
+                    setPaymentForm({ ...paymentForm, orderId: e.target.value })
+                  }
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                >
+                  <option value="">Abono general a la cuenta</option>
+                  {sales
+                    .filter(
+                      (s) =>
+                        s.customer.toLowerCase() ===
+                          (paymentForm.customer || '').toLowerCase() &&
+                        s.status !== 'Cotización' &&
+                        s.status !== 'Cancelado'
+                    )
+                    .map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.id} ({o.date})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Fecha del Depósito *
                   </label>
-                  <button
-                    type="button"
-                    onClick={addPOLine}
-                    className="text-xs font-bold text-[#714B67] hover:underline flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Agregar Renglón
-                  </button>
+                  <input
+                    type="date"
+                    required
+                    value={paymentForm.date}
+                    onChange={(e) =>
+                      setPaymentForm({ ...paymentForm, date: e.target.value })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  />
                 </div>
-
-                <div className="space-y-2">
-                  {poItems.map((line, idx) => (
-                    <div
-                      key={idx}
-                      className="bg-gray-50 p-2.5 rounded-lg border border-gray-200 space-y-2"
-                    >
-                      <div className="grid grid-cols-12 gap-2 items-center">
-                        <select
-                          value={line.productId}
-                          onChange={(e) =>
-                            updatePOLine(idx, 'productId', e.target.value)
-                          }
-                          className="col-span-6 border border-gray-300 rounded-md px-2 py-1.5 text-xs bg-white"
-                        >
-                          {inventory.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} (Stock: {p.stock})
-                            </option>
-                          ))}
-                          <option value="NEW_ITEM">
-                            + Material / Producto nuevo...
-                          </option>
-                        </select>
-                        <input
-                          type="number"
-                          min="1"
-                          value={line.qty}
-                          onChange={(e) =>
-                            updatePOLine(idx, 'qty', e.target.value)
-                          }
-                          className="col-span-2 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-center bg-white"
-                          placeholder="Cant."
-                        />
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={line.unitCost}
-                          onChange={(e) =>
-                            updatePOLine(idx, 'unitCost', e.target.value)
-                          }
-                          className="col-span-3 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-right bg-white"
-                          placeholder="Costo $"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removePOLine(idx)}
-                          className="col-span-1 text-red-500 hover:text-red-700 flex justify-center"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      {line.productId === 'NEW_ITEM' && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <input
-                            type="text"
-                            required
-                            placeholder="Nombre del material nuevo (ej. Hilo nylon)..."
-                            value={line.customName || ''}
-                            onChange={(e) =>
-                              updatePOLine(idx, 'customName', e.target.value)
-                            }
-                            className="border border-gray-300 rounded-md px-2.5 py-1.5 text-xs bg-white"
-                          />
-                          <select
-                            value={line.category}
-                            onChange={(e) =>
-                              updatePOLine(idx, 'category', e.target.value)
-                            }
-                            className="border border-gray-300 rounded-md px-2 py-1.5 text-xs bg-white"
-                          >
-                            <option value="Materia Prima / Insumo">
-                              Materia Prima / Insumo
-                            </option>
-                            <option value="Sombrero Terminado">
-                              Sombrero Terminado
-                            </option>
-                          </select>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Monto ($ MXN) *
+                  </label>
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    required
+                    placeholder="0.00"
+                    value={paymentForm.amount}
+                    onChange={(e) =>
+                      setPaymentForm({ ...paymentForm, amount: e.target.value })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold text-[#017E84]"
+                  />
                 </div>
               </div>
 
-              <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 flex items-center justify-between text-xs">
-                <span className="font-semibold text-purple-900">
-                  Total Orden de Compra:
-                </span>
-                <span className="text-base font-extrabold text-[#714B67]">
-                  {formatMXN(draftPOSubtotal)}
-                </span>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Método de Pago
+                  </label>
+                  <select
+                    value={paymentForm.method}
+                    onChange={(e) =>
+                      setPaymentForm({ ...paymentForm, method: e.target.value })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  >
+                    <option value="Transferencia">Transferencia</option>
+                    <option value="Efectivo">Efectivo</option>
+                    <option value="Depósito Bancario">Depósito Bancario</option>
+                    <option value="Cheque">Cheque</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Referencia / Nota
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. Folio SPEI, banco..."
+                    value={paymentForm.reference}
+                    onChange={(e) =>
+                      setPaymentForm({
+                        ...paymentForm,
+                        reference: e.target.value
+                      })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  />
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button
                   type="button"
-                  onClick={() => setShowNewPOModal(false)}
+                  onClick={() => setShowPaymentModal(false)}
                   className="px-4 py-2 bg-gray-100 rounded-lg font-medium text-gray-700"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#714B67] text-white rounded-lg font-semibold"
+                  className="px-4 py-2 bg-[#2E8540] text-white rounded-lg font-semibold"
                 >
-                  Guardar Orden
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {showNewExpenseModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b pb-3 mb-4">
-              <h3 className="text-lg font-bold text-gray-900">
-                Registrar Gasto / Servicio (Sin Inventario)
-              </h3>
-              <button
-                onClick={() => setShowNewExpenseModal(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateExpense} className="space-y-3 text-sm">
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Categoría del Gasto
-                </label>
-                <select
-                  value={expCategory}
-                  onChange={(e) => setExpCategory(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                >
-                  <option value="Servicios (Luz, Agua, Internet, Gas)">
-                    Servicios (Luz, Agua, Internet, Gas)
-                  </option>
-                  <option value="Consumibles de Taller / Oficina">
-                    Consumibles de Taller / Oficina
-                  </option>
-                  <option value="Fletes y Paquetería">
-                    Fletes y Paquetería
-                  </option>
-                  <option value="Mantenimiento / Reparación">
-                    Mantenimiento / Reparación
-                  </option>
-                  <option value="Combustible / Transporte">
-                    Combustible / Transporte
-                  </option>
-                  <option value="Ayudas / Apoyos Eventuales">
-                    Ayudas / Apoyos Eventuales (No empleados)
-                  </option>
-                  <option value="Otros Gastos Operativos">
-                    Otros Gastos Operativos
-                  </option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Concepto / Descripción *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ej. Recibo CFE bimestral, rollos térmicos, gas..."
-                  value={expConcept}
-                  onChange={(e) => setExpConcept(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Proveedor / Empresa
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Ej. CFE, Telmex..."
-                    value={expSupplier}
-                    onChange={(e) => setExpSupplier(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Fecha
-                  </label>
-                  <input
-                    type="date"
-                    value={expDate}
-                    onChange={(e) => setExpDate(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Monto Total ($ MXN) *
-                </label>
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  required
-                  value={expAmount}
-                  onChange={(e) => setExpAmount(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold text-[#D97706]"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setShowNewExpenseModal(false)}
-                  className="px-4 py-2 bg-gray-100 rounded-lg text-gray-700 font-medium"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[#D97706] text-white rounded-lg font-semibold"
-                >
-                  Guardar Gasto
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {deletePOTarget && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl">
-            <h3 className="font-bold text-gray-900 mb-2">
-              ¿Eliminar orden {deletePOTarget.id}?
-            </h3>
-            <p className="text-sm text-gray-600 mb-4">
-              Se eliminará esta orden de compra del historial.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setDeletePOTarget(null)}
-                className="px-3.5 py-2 text-xs font-semibold bg-gray-100 rounded-lg"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleConfirmDeletePO}
-                className="px-3.5 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg"
-              >
-                Eliminar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {deleteExpenseTarget && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl">
-            <h3 className="font-bold text-gray-900 mb-2">
-              ¿Eliminar gasto "{deleteExpenseTarget.concept}"?
-            </h3>
-            <p className="text-sm text-gray-600 mb-4">
-              Se quitará este registro de gastos operativos.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setDeleteExpenseTarget(null)}
-                className="px-3.5 py-2 text-xs font-semibold bg-gray-100 rounded-lg"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleConfirmDeleteExpense}
-                className="px-3.5 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg"
-              >
-                Eliminar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ============================================================================
-// MÓDULO 4: PERSONAL Y CATÁLOGO DE PUESTOS DEL TALLER
-// ============================================================================
-function EmployeesModule({
-  employees,
-  setEmployees,
-  jobPositions,
-  setJobPositions,
-  notify
-}) {
-  const [showEmpModal, setShowEmpModal] = useState(false);
-  const [editingEmp, setEditingEmp] = useState(null);
-  const [empForm, setEmpForm] = useState({
-    name: '',
-    positionId: 'POS-01',
-    role: 'Maestro Hormador y Prensado',
-    department: 'Producción / Taller',
-    payType: 'Destajo / Pieza',
-    rate: 85,
-    hireDate: new Date().toISOString().slice(0, 10),
-    phone: '',
-    status: 'Activo'
-  });
-
-  const openNewEmp = () => {
-    const firstPos = jobPositions[0];
-    setEditingEmp(null);
-    setEmpForm({
-      name: '',
-      positionId: firstPos?.id || '',
-      role: firstPos?.title || 'Operador de Taller',
-      department: firstPos?.department || 'Producción / Taller',
-      payType: firstPos?.defaultPayType || 'Destajo / Pieza',
-      rate: firstPos?.defaultRate || 85,
-      hireDate: new Date().toISOString().slice(0, 10),
-      phone: '',
-      status: 'Activo'
-    });
-    setShowEmpModal(true);
-  };
-
-  const openEditEmp = (emp) => {
-    setEditingEmp(emp);
-    setEmpForm({ ...emp });
-    setShowEmpModal(true);
-  };
-
-  const handlePositionSelect = (posId) => {
-    const pos = jobPositions.find((p) => p.id === posId);
-    if (pos) {
-      setEmpForm({
-        ...empForm,
-        positionId: pos.id,
-        role: pos.title,
-        department: pos.department,
-        payType: pos.defaultPayType,
-        rate: pos.defaultRate
-      });
-    } else {
-      setEmpForm({ ...empForm, positionId: posId });
-    }
-  };
-
-  const handleSaveEmp = (e) => {
-    e.preventDefault();
-    if (!empForm.name.trim()) return;
-    if (editingEmp) {
-      setEmployees(
-        employees.map((em) =>
-          em.id === editingEmp.id ? { ...empForm, id: editingEmp.id } : em
-        )
-      );
-      notify(`Datos de ${empForm.name} actualizados.`);
-    } else {
-      const created = {
-        ...empForm,
-        id: `EMP-${String(employees.length + 1).padStart(2, '0')}-${String(
-          Date.now()
-        ).slice(-2)}`
-      };
-      setEmployees([...employees, created]);
-      notify(`${empForm.name} agregado al personal.`);
-    }
-    setShowEmpModal(false);
-  };
-
-  return (
-    <div className="space-y-5">
-      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">
-            Personal y Puestos de Taller — Leyenda Hats
-          </h1>
-          <p className="text-xs text-gray-500">
-            Administra trabajadores, modalidad de pago (Destajo o Sueldo Fijo) y fechas de ingreso.
-          </p>
-        </div>
-
-        <button
-          onClick={openNewEmp}
-          className="bg-[#2C7A7B] hover:bg-[#236364] text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nuevo Trabajador</span>
-        </button>
-      </div>
-
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold">
-                <th className="py-3 px-4">Trabajador</th>
-                <th className="py-3 px-4">Puesto / Área</th>
-                <th className="py-3 px-4">Esquema de Pago</th>
-                <th className="py-3 px-4 text-right">Tarifa / Sueldo</th>
-                <th className="py-3 px-4 text-center">Estado</th>
-                <th className="py-3 px-4 text-right">Editar</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {employees.map((emp) => (
-                <tr key={emp.id} className="hover:bg-gray-50">
-                  <td className="py-3 px-4">
-                    <p className="font-bold text-gray-900">{emp.name}</p>
-                    <p className="text-xs text-gray-400">
-                      Tel: {emp.phone || 'N/A'} • Ingreso: {emp.hireDate}
-                    </p>
-                  </td>
-                  <td className="py-3 px-4">
-                    <p className="font-medium text-gray-800">{emp.role}</p>
-                    <p className="text-xs text-gray-400">{emp.department}</p>
-                  </td>
-                  <td className="py-3 px-4">
-                    <span
-                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
-                        emp.payType === 'Destajo / Pieza'
-                          ? 'bg-purple-100 text-purple-800'
-                          : 'bg-blue-100 text-blue-800'
-                      }`}
-                    >
-                      {emp.payType}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right font-bold text-gray-900">
-                    {formatMXN(emp.rate)}
-                    <span className="text-[11px] font-normal text-gray-400">
-                      {emp.payType === 'Destajo / Pieza' ? '/pza' : '/sem'}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-center">
-                    <span
-                      className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                        emp.status === 'Activo'
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-gray-200 text-gray-600'
-                      }`}
-                    >
-                      {emp.status}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <button
-                      onClick={() => openEditEmp(emp)}
-                      className="p-1.5 text-gray-500 hover:text-[#2C7A7B] rounded hover:bg-gray-100"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {showEmpModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b pb-3 mb-4">
-              <h3 className="text-lg font-bold text-gray-900">
-                {editingEmp ? 'Editar Trabajador' : 'Registrar Nuevo Trabajador'}
-              </h3>
-              <button
-                onClick={() => setShowEmpModal(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEmp} className="space-y-3 text-sm">
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Nombre Completo *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={empForm.name}
-                  onChange={(e) =>
-                    setEmpForm({ ...empForm, name: e.target.value })
-                  }
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Puesto Base
-                </label>
-                <select
-                  value={empForm.positionId}
-                  onChange={(e) => handlePositionSelect(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                >
-                  {jobPositions.map((pos) => (
-                    <option key={pos.id} value={pos.id}>
-                      {pos.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Esquema de Pago
-                  </label>
-                  <select
-                    value={empForm.payType}
-                    onChange={(e) =>
-                      setEmpForm({ ...empForm, payType: e.target.value })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  >
-                    <option value="Destajo / Pieza">Destajo / Pieza</option>
-                    <option value="Sueldo Fijo Semanal">
-                      Sueldo Fijo Semanal
-                    </option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Tarifa / Sueldo ($)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={empForm.rate}
-                    onChange={(e) =>
-                      setEmpForm({ ...empForm, rate: Number(e.target.value) })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Teléfono
-                  </label>
-                  <input
-                    type="text"
-                    value={empForm.phone}
-                    onChange={(e) =>
-                      setEmpForm({ ...empForm, phone: e.target.value })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Estado
-                  </label>
-                  <select
-                    value={empForm.status}
-                    onChange={(e) =>
-                      setEmpForm({ ...empForm, status: e.target.value })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
-                  >
-                    <option value="Activo">Activo</option>
-                    <option value="Inactivo">Inactivo</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setShowEmpModal(false)}
-                  className="px-4 py-2 bg-gray-100 rounded-lg text-gray-700 font-medium"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[#2C7A7B] text-white rounded-lg font-semibold"
-                >
-                  Guardar
+                  Guardar Depósito
                 </button>
               </div>
             </form>
