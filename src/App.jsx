@@ -1893,8 +1893,10 @@ function SalesModule({
       {
         productId: first ? first.id : 'CUSTOM',
         customName: first ? first.name : '',
+        size: first ? first.size || '' : '',
+        color: first ? first.color || '' : '',
         qty: 6,
-        unitPrice: first ? first.price : 750
+        unitPrice: 56
       }
     ]);
     setShowNewModal(true);
@@ -1917,8 +1919,10 @@ function SalesModule({
       {
         productId: first ? first.id : 'CUSTOM',
         customName: first ? first.name : '',
+        size: first ? first.size || '' : '',
+        color: first ? first.color || '' : '',
         qty: 1,
-        unitPrice: first ? first.price : 750
+        unitPrice: 56
       }
     ]);
   };
@@ -1931,7 +1935,9 @@ function SalesModule({
           ...updated[idx],
           productId: 'CUSTOM',
           customName: '',
-          unitPrice: updated[idx].unitPrice || 750
+          size: updated[idx].size || '',
+          color: updated[idx].color || '',
+          unitPrice: updated[idx].unitPrice || 56
         };
       } else {
         const prod = inventory.find((p) => p.id === value);
@@ -1939,11 +1945,17 @@ function SalesModule({
           ...updated[idx],
           productId: value,
           customName: prod ? prod.name : '',
-          unitPrice: prod ? prod.price : 0
+          size: prod ? prod.size || '' : '',
+          color: prod ? prod.color || '' : '',
+          unitPrice: updated[idx].unitPrice || 56
         };
       }
-    } else if (field === 'customName') {
-      updated[idx] = { ...updated[idx], customName: value };
+    } else if (
+      field === 'customName' ||
+      field === 'size' ||
+      field === 'color'
+    ) {
+      updated[idx] = { ...updated[idx], [field]: value };
     } else {
       updated[idx] = { ...updated[idx], [field]: Number(value) };
     }
@@ -1971,6 +1983,8 @@ function SalesModule({
         return {
           productId: it.productId,
           productName: prod ? prod.name : it.customName.trim(),
+          size: (it.size || prod?.size || '').trim(),
+          color: (it.color || prod?.color || '').trim(),
           qty: Number(it.qty),
           unitPrice: Number(it.unitPrice)
         };
@@ -2390,8 +2404,8 @@ function SalesModule({
                           );
                           const displayName =
                             prod?.name || line.productName || 'Artículo';
-                          const sizeText = prod?.size || line.size || '—';
-                          const colorText = prod?.color || line.color || '—';
+                          const sizeText = line.size || prod?.size || '—';
+                          const colorText = line.color || prod?.color || '—';
                           const lineTotal =
                             line.qty * line.unitPrice * (hasIva ? 1 + IVA_RATE : 1);
                           return (
@@ -2684,6 +2698,8 @@ function SalesModule({
                   {selectedOrder.items.map((line, i) => {
                     const prod = inventory.find((p) => p.id === line.productId);
                     const displayName = prod?.name || line.productName || 'Artículo';
+                    const sizeText = line.size || prod?.size || '—';
+                    const colorText = line.color || prod?.color || '—';
                     return (
                       <div
                         key={i}
@@ -2694,7 +2710,7 @@ function SalesModule({
                             {displayName}
                           </p>
                           <p className="text-xs text-gray-500">
-                            {line.qty} uds × {formatMXN(line.unitPrice)}
+                            Talla: {sizeText} • Color: {colorText} • {line.qty} uds × {formatMXN(line.unitPrice)}
                           </p>
                         </div>
                         <span className="font-bold text-gray-900">
@@ -2828,72 +2844,136 @@ function SalesModule({
                 </div>
 
                 <div className="space-y-2">
-                  {newItems.map((line, idx) => (
-                    <div
-                      key={idx}
-                      className="bg-gray-50 p-2.5 rounded-lg border border-gray-200/80 space-y-2"
-                    >
-                      <div className="grid grid-cols-12 gap-2 items-center">
-                        <select
-                          value={line.productId}
-                          onChange={(e) =>
-                            updateLineItem(idx, 'productId', e.target.value)
-                          }
-                          className="col-span-6 border border-gray-300 rounded-md px-2 py-1.5 text-xs bg-white"
-                        >
-                          {sellableHats.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} (Disp: {p.stock})
-                            </option>
-                          ))}
-                          <option value="CUSTOM">
-                            + Escribir modelo / artículo libre...
-                          </option>
-                        </select>
-                        <input
-                          type="number"
-                          min="1"
-                          value={line.qty}
-                          onChange={(e) =>
-                            updateLineItem(idx, 'qty', e.target.value)
-                          }
-                          className="col-span-2 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-center bg-white"
-                          placeholder="Cant."
-                        />
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={line.unitPrice}
-                          onChange={(e) =>
-                            updateLineItem(idx, 'unitPrice', e.target.value)
-                          }
-                          className="col-span-3 border border-gray-300 rounded-md px-2 py-1.5 text-xs text-right bg-white"
-                          placeholder="Precio $"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeLineItem(idx)}
-                          className="col-span-1 text-red-500 hover:text-red-700 flex justify-center"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+                  {newItems.map((line, idx) => {
+                    const lineTotal =
+                      (Number(line.qty) || 0) * (Number(line.unitPrice) || 0);
+                    return (
+                      <div
+                        key={idx}
+                        className="bg-gray-50 p-3 rounded-lg border border-gray-200/80 space-y-2"
+                      >
+                        <div className="grid grid-cols-12 gap-2 items-center">
+                          <div className="col-span-11 sm:col-span-5">
+                            <label className="block text-[10px] font-bold uppercase text-gray-400 mb-0.5">
+                              Modelo
+                            </label>
+                            <select
+                              value={line.productId}
+                              onChange={(e) =>
+                                updateLineItem(idx, 'productId', e.target.value)
+                              }
+                              className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-xs bg-white"
+                            >
+                              {sellableHats.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.name} (Disp: {p.stock})
+                                </option>
+                              ))}
+                              <option value="CUSTOM">
+                                + Escribir modelo / artículo libre...
+                              </option>
+                            </select>
+                          </div>
 
-                      {line.productId === 'CUSTOM' && (
-                        <input
-                          type="text"
-                          required
-                          placeholder="Escribe el nombre del modelo o artículo..."
-                          value={line.customName || ''}
-                          onChange={(e) =>
-                            updateLineItem(idx, 'customName', e.target.value)
-                          }
-                          className="w-full border border-gray-300 rounded-md px-2.5 py-1.5 text-xs bg-white"
-                        />
-                      )}
-                    </div>
-                  ))}
+                          <div className="col-span-6 sm:col-span-2">
+                            <label className="block text-[10px] font-bold uppercase text-gray-400 mb-0.5">
+                              Talla
+                            </label>
+                            <input
+                              type="text"
+                              value={line.size || ''}
+                              onChange={(e) =>
+                                updateLineItem(idx, 'size', e.target.value)
+                              }
+                              className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-xs bg-white"
+                              placeholder="Ej. 58 (M)"
+                            />
+                          </div>
+
+                          <div className="col-span-6 sm:col-span-2">
+                            <label className="block text-[10px] font-bold uppercase text-gray-400 mb-0.5">
+                              Color
+                            </label>
+                            <input
+                              type="text"
+                              value={line.color || ''}
+                              onChange={(e) =>
+                                updateLineItem(idx, 'color', e.target.value)
+                              }
+                              className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-xs bg-white"
+                              placeholder="Ej. Negro"
+                            />
+                          </div>
+
+                          <div className="col-span-4 sm:col-span-1">
+                            <label className="block text-[10px] font-bold uppercase text-gray-400 mb-0.5">
+                              Cant.
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              value={line.qty}
+                              onChange={(e) =>
+                                updateLineItem(idx, 'qty', e.target.value)
+                              }
+                              className="w-full border border-gray-300 rounded-md px-1.5 py-1.5 text-xs text-center bg-white"
+                              placeholder="Cant."
+                            />
+                          </div>
+
+                          <div className="col-span-6 sm:col-span-2">
+                            <label className="block text-[10px] font-bold uppercase text-gray-400 mb-0.5">
+                              P. Unit. ($)
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={line.unitPrice}
+                              onChange={(e) =>
+                                updateLineItem(idx, 'unitPrice', e.target.value)
+                              }
+                              className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-xs text-right bg-white font-bold"
+                              placeholder="56.00"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-gray-200/70">
+                          {line.productId === 'CUSTOM' ? (
+                            <input
+                              type="text"
+                              required
+                              placeholder="Escribe el nombre del modelo o artículo..."
+                              value={line.customName || ''}
+                              onChange={(e) =>
+                                updateLineItem(idx, 'customName', e.target.value)
+                              }
+                              className="flex-1 min-w-[180px] border border-gray-300 rounded-md px-2.5 py-1.5 text-xs bg-white"
+                            />
+                          ) : (
+                            <span className="text-[11px] text-gray-500">
+                              Base unitario $56.00 (editable)
+                            </span>
+                          )}
+
+                          <div className="flex items-center gap-3 ml-auto">
+                            <span className="text-xs font-extrabold text-gray-900">
+                              Total renglón: {formatMXN(lineTotal)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => removeLineItem(idx)}
+                              className="text-red-500 hover:text-red-700 p-1"
+                              title="Quitar renglón"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -3593,6 +3673,7 @@ function EmployeesModule({
   notify
 }) {
   const [showModal, setShowModal] = useState(false);
+  const [editingEmployee, setEditingEmployee] = useState(null);
   const [form, setForm] = useState({
     name: '',
     role: jobPositions[0]?.title || 'Maestro Hormador',
@@ -3603,19 +3684,8 @@ function EmployeesModule({
     status: 'Activo'
   });
 
-  const handleSaveEmployee = (e) => {
-    e.preventDefault();
-    if (!form.name.trim()) return;
-    const created = {
-      ...form,
-      id: `EMP-${String(employees.length + 1).padStart(2, '0')}-${Date.now()
-        .toString()
-        .slice(-2)}`,
-      name: form.name.trim(),
-      hireDate: new Date().toISOString().slice(0, 10)
-    };
-    setEmployees([created, ...employees]);
-    setShowModal(false);
+  const openNewModal = () => {
+    setEditingEmployee(null);
     setForm({
       name: '',
       role: jobPositions[0]?.title || 'Maestro Hormador',
@@ -3625,7 +3695,62 @@ function EmployeesModule({
       phone: '',
       status: 'Activo'
     });
-    notify(`Trabajador "${created.name}" registrado.`);
+    setShowModal(true);
+  };
+
+  const openEditModal = (emp) => {
+    setEditingEmployee(emp);
+    setForm({
+      name: emp.name || '',
+      role: emp.role || jobPositions[0]?.title || 'Maestro Hormador',
+      department: emp.department || 'Producción / Taller',
+      payType: emp.payType || 'Sueldo Fijo Semanal',
+      rate: emp.rate || 0,
+      phone: emp.phone || '',
+      status: emp.status || 'Activo'
+    });
+    setShowModal(true);
+  };
+
+  const handleSaveEmployee = (e) => {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+
+    if (editingEmployee) {
+      setEmployees(
+        employees.map((emp) =>
+          emp.id === editingEmployee.id
+            ? {
+                ...emp,
+                name: form.name.trim(),
+                role: form.role,
+                department: form.department,
+                payType: form.payType,
+                rate: Number(form.rate),
+                phone: form.phone.trim(),
+                status: form.status
+              }
+            : emp
+        )
+      );
+      notify(`Trabajador "${form.name.trim()}" actualizado.`);
+    } else {
+      const created = {
+        ...form,
+        id: `EMP-${String(employees.length + 1).padStart(2, '0')}-${Date.now()
+          .toString()
+          .slice(-2)}`,
+        name: form.name.trim(),
+        rate: Number(form.rate),
+        phone: form.phone.trim(),
+        hireDate: new Date().toISOString().slice(0, 10)
+      };
+      setEmployees([created, ...employees]);
+      notify(`Trabajador "${created.name}" registrado.`);
+    }
+
+    setShowModal(false);
+    setEditingEmployee(null);
   };
 
   const toggleStatus = (empId) => {
@@ -3651,7 +3776,7 @@ function EmployeesModule({
         </div>
 
         <button
-          onClick={() => setShowModal(true)}
+          onClick={openNewModal}
           className="bg-[#2C7A7B] hover:bg-[#236162] text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm"
         >
           <Plus className="w-4 h-4" />
@@ -3669,6 +3794,7 @@ function EmployeesModule({
                 <th className="py-3 px-4">Tipo de Pago</th>
                 <th className="py-3 px-4 text-right">Tarifa Base</th>
                 <th className="py-3 px-4 text-center">Estado</th>
+                <th className="py-3 px-4 text-right">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -3705,6 +3831,17 @@ function EmployeesModule({
                       {emp.status}
                     </button>
                   </td>
+                  <td className="py-3 px-4 text-right">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(emp)}
+                      title="Editar trabajador"
+                      className="p-1.5 text-gray-500 hover:text-[#2C7A7B] rounded hover:bg-gray-100 inline-flex items-center gap-1 text-xs font-semibold"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                      <span className="hidden sm:inline">Editar</span>
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -3717,10 +3854,13 @@ function EmployeesModule({
           <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b pb-3 mb-4">
               <h3 className="text-lg font-bold text-gray-900">
-                Registrar Trabajador
+                {editingEmployee ? 'Editar Trabajador' : 'Registrar Trabajador'}
               </h3>
               <button
-                onClick={() => setShowModal(false)}
+                onClick={() => {
+                  setShowModal(false);
+                  setEditingEmployee(null);
+                }}
                 className="text-gray-400 hover:text-gray-600"
               >
                 <X className="w-5 h-5" />
@@ -3801,7 +3941,10 @@ function EmployeesModule({
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={() => {
+                    setShowModal(false);
+                    setEditingEmployee(null);
+                  }}
                   className="px-4 py-2 bg-gray-100 rounded-lg font-medium text-gray-700"
                 >
                   Cancelar
@@ -3810,7 +3953,7 @@ function EmployeesModule({
                   type="submit"
                   className="px-4 py-2 bg-[#2C7A7B] text-white rounded-lg font-semibold"
                 >
-                  Guardar
+                  {editingEmployee ? 'Guardar Cambios' : 'Guardar'}
                 </button>
               </div>
             </form>
