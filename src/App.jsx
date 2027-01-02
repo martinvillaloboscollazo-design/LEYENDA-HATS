@@ -5288,8 +5288,8 @@ function PayrollModule({
 
       {receiptModal &&
         (() => {
-          const sueldoConBonos =
-            (receiptModal.baseAmount || 0) + (receiptModal.bonus || 0);
+          const sueldoBase = receiptModal.baseAmount || 0;
+          const bonoVal = receiptModal.bonus || 0;
           const prestamosVal = receiptModal.loanDeduction || 0;
           const faltasVal =
             receiptModal.absenceDeduction !== undefined
@@ -5417,9 +5417,17 @@ function PayrollModule({
                       <div className="flex justify-between gap-1">
                         <span className="font-bold">SUELDO:</span>
                         <span className="font-bold">
-                          {formatMXN(sueldoConBonos)}
+                          {formatMXN(sueldoBase)}
                         </span>
                       </div>
+                      {bonoVal > 0 && (
+                        <div className="flex justify-between gap-1">
+                          <span className="font-bold">BONO:</span>
+                          <span className="font-bold">
+                            +{formatMXN(bonoVal)}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex justify-between gap-1">
                         <span className="font-bold">PRÉSTAMOS:</span>
                         <span className="font-bold">
